@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
-title Snap Capture - Build Script
+title SnipCap - Build Script
 
 echo.
 echo  ==========================================
-echo    Snap Capture  -  Build Script
+echo    SnipCap  -  Build Script
 echo  ==========================================
 echo.
 
@@ -51,12 +51,12 @@ if errorlevel 1 goto :fail
 if errorlevel 1 goto :fail
 
 echo  [3/3]  Linking...
-%CC% -mwindows -municode -static-libgcc -Wl,--major-os-version,5,--minor-os-version,1 -Wl,--major-subsystem-version,5,--minor-subsystem-version,1 -o Snap_Capture.exe src\main.o src\settings.o src\capture.o src\app.res -lgdiplus -lole32 -luuid -lshlwapi -lshell32 -lcomdlg32 -lgdi32 -luser32 -lcomctl32 -lwinmm -ladvapi32
+%CC% -mwindows -municode -static-libgcc -Wl,--major-os-version,5,--minor-os-version,1 -Wl,--major-subsystem-version,5,--minor-subsystem-version,1 -o SnipCap.exe src\main.o src\settings.o src\capture.o src\app.res -lgdiplus -lole32 -luuid -lshlwapi -lshell32 -lcomdlg32 -lgdi32 -luser32 -lcomctl32 -lwinmm -ladvapi32
 if errorlevel 1 goto :fail
 
 echo.
 echo  ==========================================
-echo    Output file:  Snap_Capture.exe
+echo    Output file:  SnipCap.exe
 echo  ==========================================
 echo.
 echo  This single .exe is fully portable.

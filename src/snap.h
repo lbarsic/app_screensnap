@@ -24,10 +24,10 @@
 #include <string.h>
 #include <wchar.h>
 
-#define APP_TITLE        L"Snap Capture"
-#define APP_MUTEX        L"Local\\lbarsic.SnapCapture"
-#define APP_WCLASS       L"SnapCaptureMain"
-#define APP_OCLASS       L"SnapCaptureOverlay"
+#define APP_TITLE        L"SnipCap"
+#define APP_MUTEX        L"Local\\lbarsic.SnipCap"
+#define APP_WCLASS       L"SnipCapMain"
+#define APP_OCLASS       L"SnipCapOverlay"
 #define HOTKEY_ID        1
 #define WM_TRAY          (WM_APP + 1)
 #define WM_APP_CAPTURE   (WM_APP + 2)

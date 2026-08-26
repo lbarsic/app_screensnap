@@ -3,6 +3,7 @@
 *.res
 *.exe
 Snap_Capture.ini
+SnipCap.ini
 Snapshots/
 
 # Python

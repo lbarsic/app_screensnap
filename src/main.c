@@ -225,7 +225,7 @@ static void layout_edits(void)
     g.rcChk[9]  = R(col + 356, cy, 130, 24);
     cy += 32;
     g.rcChk[10] = R(col + 16,  cy, 170, 24);
-    g.rcChk[11] = R(col + 176, cy, 170, 24);
+    g.rcChk[11] = R(col + 196, cy, cw - 16 - 196, 24);
 
     y += 88 + 8 + 20 + 12;
     {
@@ -342,7 +342,7 @@ static void paint(HWND hwnd)
         L"Include cursor", L"Hide window while capturing", L"Save to file",
         L"Copy to clipboard", L"Number", L"Date", L"Time",
         L"Minimize to tray", L"Start minimized", L"Play sound",
-        L"Show notification", L"Show crosshairs"
+        L"Show notification", L"Show crosshairs in Rectangle Mode"
     };
 
     hdc = BeginPaint(hwnd, &ps);
@@ -497,7 +497,7 @@ static void add_tray(void)
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_TRAY;
     nid.hIcon = g.iconSm ? g.iconSm : LoadIcon(NULL, IDI_APPLICATION);
-    lstrcpynW(nid.szTip, L"Snap Capture", 128);
+    lstrcpynW(nid.szTip, L"SnipCap", 128);
     if (Shell_NotifyIconW(NIM_ADD, &nid))
         g.tray_added = 1;
 }
@@ -602,7 +602,7 @@ static void finish_capture(HBITMAP bmp)
     else
         wcscpy(msg, L"Capture finished");
     set_status(msg);
-    balloon(L"Snap Capture", msg);
+    balloon(L"SnipCap", msg);
 }
 
 static void restore_after_capture(void)
@@ -971,7 +971,7 @@ static void set_app_id(void)
     Fn fn;
     if (!sh) return;
     fn = (Fn)GetProcAddress(sh, "SetCurrentProcessExplicitAppUserModelID");
-    if (fn) fn(L"lbarsic.SnapCapture");
+    if (fn) fn(L"lbarsic.SnipCap");
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)

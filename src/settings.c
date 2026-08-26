@@ -12,7 +12,7 @@ void exe_dir(wchar_t *out, int n)
 void settings_path(wchar_t *out, int n)
 {
     exe_dir(out, n);
-    wcsncat(out, L"\\Snap_Capture.ini", n - (int)wcslen(out) - 1);
+    wcsncat(out, L"\\SnipCap.ini", n - (int)wcslen(out) - 1);
 }
 
 void settings_defaults(Settings *s)
@@ -66,6 +66,10 @@ void settings_load(Settings *s)
     wchar_t path[MAX_PATH], tmp[MAX_PATH];
     settings_defaults(s);
     settings_path(path, MAX_PATH);
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
+        exe_dir(path, MAX_PATH);
+        wcsncat(path, L"\\Snap_Capture.ini", MAX_PATH - (int)wcslen(path) - 1);
+    }
 
     s->mode = ini_int(path, L"Mode", s->mode);
     if (s->mode < 0 || s->mode > 2) s->mode = MODE_FULL;

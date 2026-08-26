@@ -28,20 +28,20 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Snap_Capture
-          path: Snap_Capture.exe
+          name: SnipCap
+          path: SnipCap.exe
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: Snap Capture ${{ github.ref_name }}
-          files: Snap_Capture.exe
+          name: SnipCap ${{ github.ref_name }}
+          files: SnipCap.exe
           fail_on_unmatched_files: true
           generate_release_notes: false
           body: |
             Portable Windows app (XP through Windows 11), no install.
 
-            Download `Snap_Capture.exe`
+            Download `SnipCap.exe`
 
             Double-click to run.

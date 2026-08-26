@@ -1,4 +1,4 @@
-# Snap Capture
+# SnipCap
 
 A portable Windows app that takes screen snapshots with a hotkey.
 
@@ -8,7 +8,7 @@ Works on **Windows XP through Windows 11**. One `.exe`, no install, no extra run
 
 ## Download
 
-**[Snap_Capture.exe](https://github.com/lbarsic/app_screensnap/releases/latest/download/Snap_Capture.exe)**
+**[SnipCap.exe](https://github.com/lbarsic/app_screensnap/releases/latest/download/SnipCap.exe)**
 
 Double-click to run.
 
@@ -18,13 +18,13 @@ Or grab it from the [Releases](https://github.com/lbarsic/app_screensnap/release
 
 ## How to Use the App
 
-1. Copy `Snap_Capture.exe` anywhere (USB drive, desktop, folder).
+1. Copy `SnipCap.exe` anywhere (USB drive, desktop, folder).
 2. Double-click to run.
 3. Pick a **save folder**, the **filename text/number**, and a **hotkey** (default **F6**).
 4. Press the hotkey to save a snapshot.
 5. **Minimize** sends the app to the tray. **Exit** quits.
 
-Settings are stored in `Snap_Capture.ini` next to the executable. Nothing is written to the registry.
+Settings are stored in `SnipCap.ini` next to the executable. Nothing is written to the registry.
 
 Snapshots default to a `Snapshots` folder next to the exe.
 
@@ -56,7 +56,7 @@ Existing files are never overwritten — the number increases automatically.
 - Start minimized
 - Play sound after capture
 - Notification with the saved file name
-- Crosshairs when selecting a rectangle
+- Show crosshairs in Rectangle Mode
 
 ---
 
@@ -81,4 +81,4 @@ make
 
 On Windows with MinGW-w64 on PATH: double-click `build.bat`.
 
-Output is `Snap_Capture.exe` in this folder.
+Output is `SnipCap.exe` in this folder.

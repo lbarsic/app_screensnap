@@ -14,7 +14,7 @@ LIBS    = -lgdiplus -lole32 -luuid -lshlwapi -lshell32 -lcomdlg32 \
 SRC = src/main.c src/settings.c src/capture.c
 OBJ = $(SRC:.c=.o)
 RES = src/app.res
-OUT = Snap_Capture.exe
+OUT = SnipCap.exe
 
 .PHONY: all clean icon
 
