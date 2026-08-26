@@ -22,11 +22,11 @@ void settings_defaults(Settings *s)
     s->include_cursor = 1;
     s->hide_window = 1;
     s->delay_sec = 0;
-    s->use_hotkey = 1;
     s->hotkey_vk = VK_F6;
     s->hotkey_mod = 0;
     s->format = FMT_PNG;
     s->jpeg_quality = 90;
+    s->save_file = 1;
     s->copy_clipboard = 0;
     wcscpy(s->prefix, L"Snap");
     s->use_number = 1;
@@ -75,7 +75,6 @@ void settings_load(Settings *s)
     s->delay_sec = ini_int(path, L"Delay", s->delay_sec);
     if (s->delay_sec < 0) s->delay_sec = 0;
     if (s->delay_sec > 100) s->delay_sec = 100;
-    s->use_hotkey = ini_int(path, L"UseHotkey", s->use_hotkey) ? 1 : 0;
     s->hotkey_vk = (UINT)ini_int(path, L"HotkeyVk", (int)s->hotkey_vk);
     s->hotkey_mod = (UINT)ini_int(path, L"HotkeyMod", (int)s->hotkey_mod);
     if (s->hotkey_vk == 0) s->hotkey_vk = VK_F6;
@@ -88,7 +87,10 @@ void settings_load(Settings *s)
     s->jpeg_quality = ini_int(path, L"JpegQuality", s->jpeg_quality);
     if (s->jpeg_quality < 1) s->jpeg_quality = 1;
     if (s->jpeg_quality > 100) s->jpeg_quality = 100;
+    s->save_file = ini_int(path, L"SaveFile", s->save_file) ? 1 : 0;
     s->copy_clipboard = ini_int(path, L"Clipboard", s->copy_clipboard) ? 1 : 0;
+    if (!s->save_file && !s->copy_clipboard)
+        s->save_file = 1;
 
     ini_str(path, L"Prefix", tmp, 64, s->prefix);
     lstrcpynW(s->prefix, tmp, 64);
@@ -120,12 +122,12 @@ void settings_save(const Settings *s)
     ini_put_int(path, L"Cursor", s->include_cursor);
     ini_put_int(path, L"HideWindow", s->hide_window);
     ini_put_int(path, L"Delay", s->delay_sec);
-    ini_put_int(path, L"UseHotkey", s->use_hotkey);
     ini_put_int(path, L"HotkeyVk", (int)s->hotkey_vk);
     ini_put_int(path, L"HotkeyMod", (int)s->hotkey_mod);
     WritePrivateProfileStringW(L"Snap", L"Folder", s->folder, path);
     ini_put_int(path, L"Format", s->format);
     ini_put_int(path, L"JpegQuality", s->jpeg_quality);
+    ini_put_int(path, L"SaveFile", s->save_file);
     ini_put_int(path, L"Clipboard", s->copy_clipboard);
     WritePrivateProfileStringW(L"Snap", L"Prefix", s->prefix, path);
     ini_put_int(path, L"UseNumber", s->use_number);

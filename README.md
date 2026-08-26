@@ -33,12 +33,12 @@ Snapshots default to a `Snapshots` folder next to the exe.
 - Include the mouse cursor
 - Hide this window while capturing
 - Delay in seconds
-- Configurable hotkey (click the key button, then press a combination)
+- Hotkey (click the key button, then press a combination)
 
 ### Save
+- **Save to file** and/or **Copy to clipboard** — at least one must stay on
 - Folder, with Browse and Open
 - PNG, JPEG (quality 1–100), or BMP
-- Optional copy to the clipboard
 
 ### File name
 Each file name is built from the pieces you enable, in order:

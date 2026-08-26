@@ -9,7 +9,7 @@
 #endif
 
 #define WIN_W 720
-#define WIN_H 768
+#define WIN_H 752
 #define COL_W 640
 #define PAD_BOT 20
 #define BTN_H   50
@@ -141,7 +141,7 @@ static int *chk_ptr(int i)
     switch (i) {
     case 0: return &g.s.include_cursor;
     case 1: return &g.s.hide_window;
-    case 2: return &g.s.use_hotkey;
+    case 2: return &g.s.save_file;
     case 3: return &g.s.copy_clipboard;
     case 4: return &g.s.use_number;
     case 5: return &g.s.use_date;
@@ -178,16 +178,6 @@ static void layout_edits(void)
 
     /* Capture card starts just under the title bar */
     y = top + 16 + 20;
-    cy = y + 14 + 48 + 34;
-    rd = R(col + cw - 168, cy - 6, 52, 34);
-    g.rcSpin[0] = rd;
-    g.rcSpin[1] = R(col + cw - 112, cy - 6, 28, 16);
-    g.rcSpin[2] = R(col + cw - 112, cy + 12, 28, 16);
-    g.rcChk[2] = R(col + 16, cy, 120, 24);
-    g.rcHotkey = R(col + 140, cy - 6, 130, 34);
-    cy = y + 14 + 48;
-    g.rcChk[0] = R(col + 16, cy, 150, 24);
-    g.rcChk[1] = R(col + 180, cy, 270, 24);
     {
         int bw = (cw - 32 - 16) / 3;
         int my = y + 14;
@@ -195,8 +185,17 @@ static void layout_edits(void)
         g.rcMode[1] = R(col + 16 + bw + 8, my, bw, 36);
         g.rcMode[2] = R(col + 16 + (bw + 8) * 2, my, bw, 36);
     }
+    cy = y + 14 + 48;
+    g.rcChk[0] = R(col + 16, cy, 150, 24);
+    g.rcChk[1] = R(col + 180, cy, 270, 24);
+    cy = y + 14 + 48 + 34;
+    g.rcHotkey = R(col + 80, cy - 6, 140, 34);
+    rd = R(col + cw - 168, cy - 6, 52, 34);
+    g.rcSpin[0] = rd;
+    g.rcSpin[1] = R(col + cw - 112, cy - 6, 28, 16);
+    g.rcSpin[2] = R(col + cw - 112, cy + 12, 28, 16);
 
-    y += 140 + 10 + 20;
+    y += 124 + 10 + 20;
     cy = y + 14;
     rf = R(col + 16, cy, cw - 32 - 84 - 8 - 84 - 8, 36);
     g.rcBrowse = R(col + cw - 16 - 84 - 8 - 84, cy, 84, 36);
@@ -210,22 +209,23 @@ static void layout_edits(void)
     g.rcSpin[4] = R(col + 456, cy - 4, 28, 16);
     g.rcSpin[5] = R(col + 456, cy + 14, 28, 16);
     cy += 40;
-    g.rcChk[3] = R(col + 16, cy, 200, 24);
+    g.rcChk[2] = R(col + 16, cy, 140, 24);
+    g.rcChk[3] = R(col + 170, cy, 200, 24);
 
     y += 132 + 10 + 20;
     cy = y + 26;
     rp = R(col + 16, cy, 220, 36);
     g.rcChk[4] = R(col + 248, cy + 6, 96, 24);
-    rdig = R(col + 400, cy, 44, 36);
-    rnext = R(col + 520, cy, 60, 36);
+    rdig = R(col + 360, cy, 52, 36);
+    rnext = R(col + 500, cy, 88, 36);
     g.rcSpin[6] = rdig;
     g.rcSpin[7] = rnext;
     cy += 46;
     g.rcChk[5] = R(col + 16, cy, 80, 24);
     g.rcChk[6] = R(col + 110, cy, 80, 24);
-    g.rcSep[0] = R(col + 250, cy - 4, 50, 28);
-    g.rcSep[1] = R(col + 306, cy - 4, 72, 28);
-    g.rcSep[2] = R(col + 384, cy - 4, 50, 28);
+    g.rcSep[0] = R(col + 444, cy - 4, 46, 28);
+    g.rcSep[1] = R(col + 496, cy - 4, 68, 28);
+    g.rcSep[2] = R(col + 570, cy - 4, 46, 28);
 
     y += 128 + 10 + 20;
     cy = y + 14;
@@ -351,7 +351,7 @@ static void paint(HWND hwnd)
     const wchar_t *fmts[3] = { L"PNG", L"JPEG", L"BMP" };
     const wchar_t *seps[3] = { L"_", L"space", L"-" };
     const wchar_t *chkl[12] = {
-        L"Include cursor", L"Hide window while capturing", L"Use hotkey",
+        L"Include cursor", L"Hide window while capturing", L"Save to file",
         L"Copy to clipboard", L"Number", L"Date", L"Time",
         L"Minimize to tray", L"Start minimized", L"Play sound",
         L"Show notification", L"Show crosshairs"
@@ -404,15 +404,16 @@ static void paint(HWND hwnd)
     y = top + 16;
     draw_text(gr, L"CAPTURE", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
     y += 20;
-    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 140, 12);
+    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 124, 12);
     for (i = 0; i < 3; i++)
         draw_radio(gr, &g.rcMode[i], g.s.mode == i, modes[i], hover == HIT_MODE0 + i);
     draw_check(gr, &g.rcChk[0], g.s.include_cursor, chkl[0]);
     draw_check(gr, &g.rcChk[1], g.s.hide_window, chkl[1]);
-    draw_check(gr, &g.rcChk[2], g.s.use_hotkey, chkl[2]);
     format_hotkey(g.s.hotkey_mod, g.s.hotkey_vk, hk, 64);
     if (g.capturing_hotkey)
         wcscpy(hk, L"Press a key…");
+    draw_text(gr, L"Hotkey", (float)(g.rcHotkey.left - 64), (float)g.rcHotkey.top,
+              60, 34, 12, 0, C_MUTED, StringAlignmentFar);
     draw_btn(gr, &g.rcHotkey, hk, C_GRAY, C_GRAYH, hover == HIT_HOTKEY, 8);
     rd = g.rcSpin[0];
     draw_text(gr, delay_lab, (float)(rd.left - 58), (float)rd.top, 54, 34, 12, 0, C_MUTED, StringAlignmentFar);
@@ -422,7 +423,7 @@ static void paint(HWND hwnd)
     draw_text(gr, L"sec", (float)g.rcSpin[1].right + 6, (float)rd.top, 30, 34, 12, 0, C_MUTED, StringAlignmentNear);
 
     /* SAVE TO */
-    y += 140 + 10;
+    y += 124 + 10;
     draw_text(gr, L"SAVE TO", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
     y += 20;
     fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 132, 12);
@@ -437,6 +438,7 @@ static void paint(HWND hwnd)
     draw_entry_bg(gr, &rq);
     draw_spin_btn(gr, &g.rcSpin[4], L"+", hover == HIT_QUP);
     draw_spin_btn(gr, &g.rcSpin[5], L"−", hover == HIT_QDN);
+    draw_check(gr, &g.rcChk[2], g.s.save_file, chkl[2]);
     draw_check(gr, &g.rcChk[3], g.s.copy_clipboard, chkl[3]);
 
     /* FILE NAME */
@@ -449,13 +451,14 @@ static void paint(HWND hwnd)
     draw_check(gr, &g.rcChk[4], g.s.use_number, chkl[4]);
     rdig = g.rcSpin[6];
     rnext = g.rcSpin[7];
-    draw_text(gr, L"Digits", (float)rdig.left, (float)(rdig.top - 14), 44, 14, 10, 0, C_MUTED, StringAlignmentCenter);
+    draw_text(gr, L"Digits", (float)rdig.left, (float)(rdig.top - 14), (float)(rdig.right - rdig.left), 14, 10, 0, C_MUTED, StringAlignmentCenter);
     draw_entry_bg(gr, &rdig);
-    draw_text(gr, L"Next", (float)rnext.left, (float)(rnext.top - 14), 60, 14, 10, 0, C_MUTED, StringAlignmentCenter);
+    draw_text(gr, L"Start From", (float)rnext.left, (float)(rnext.top - 14), (float)(rnext.right - rnext.left), 14, 10, 0, C_MUTED, StringAlignmentCenter);
     draw_entry_bg(gr, &rnext);
     draw_check(gr, &g.rcChk[5], g.s.use_date, chkl[5]);
     draw_check(gr, &g.rcChk[6], g.s.use_time, chkl[6]);
-    draw_text(gr, L"Sep", (float)(g.rcSep[0].left - 36), (float)g.rcSep[0].top, 34, 28, 12, 0, C_MUTED, StringAlignmentFar);
+    draw_text(gr, L"Separator", (float)rdig.left, (float)g.rcSep[0].top,
+              80, 28, 12, 0, C_MUTED, StringAlignmentNear);
     for (i = 0; i < 3; i++)
         draw_btn(gr, &g.rcSep[i], seps[i],
                  g.s.sep == i ? C_ACCENT : C_GRAY, g.s.sep == i ? C_ACCENTH : C_GRAYH,
@@ -491,10 +494,6 @@ static void paint(HWND hwnd)
 static void register_hk(void)
 {
     UnregisterHotKey(g.hwnd, HOTKEY_ID);
-    if (!g.s.use_hotkey) {
-        set_status(L"Hotkey off — enable Use hotkey to capture");
-        return;
-    }
     if (RegisterHotKey(g.hwnd, HOTKEY_ID, g.s.hotkey_mod, g.s.hotkey_vk)) {
         wchar_t hk[64], st[128];
         format_hotkey(g.s.hotkey_mod, g.s.hotkey_vk, hk, 64);
@@ -582,33 +581,43 @@ static int browse_folder(void)
 static void finish_capture(HBITMAP bmp)
 {
     wchar_t path[MAX_PATH], name[MAX_PATH], msg[MAX_PATH + 64];
-    int num, ok;
+    int num = 0, saved = 0, copied = 0;
 
-    if (!ensure_dir(g.s.folder)) {
-        set_status(L"Could not create the save folder");
-        if (bmp) DeleteObject(bmp);
-        return;
+    if (g.s.save_file) {
+        if (!ensure_dir(g.s.folder)) {
+            set_status(L"Could not create the save folder");
+            if (bmp) DeleteObject(bmp);
+            return;
+        }
+        num = next_free_number(&g.s, g.s.next_number);
+        build_full_path(&g.s, num, path, MAX_PATH);
+        build_filename(&g.s, num, name, MAX_PATH);
+        if (!save_bitmap(bmp, path, g.s.format, g.s.jpeg_quality)) {
+            set_status(L"Failed to save the snapshot");
+            DeleteObject(bmp);
+            return;
+        }
+        saved = 1;
+        if (g.s.use_number) {
+            g.s.next_number = num + 1;
+            write_num(g.edNext, g.s.next_number);
+        }
     }
-    num = next_free_number(&g.s, g.s.next_number);
-    build_full_path(&g.s, num, path, MAX_PATH);
-    build_filename(&g.s, num, name, MAX_PATH);
-    ok = save_bitmap(bmp, path, g.s.format, g.s.jpeg_quality);
     if (g.s.copy_clipboard)
-        copy_clipboard(g.hwnd, bmp);
+        copied = copy_clipboard(g.hwnd, bmp);
     DeleteObject(bmp);
 
-    if (!ok) {
-        set_status(L"Failed to save the snapshot");
-        return;
-    }
-    if (g.s.use_number) {
-        g.s.next_number = num + 1;
-        write_num(g.edNext, g.s.next_number);
-    }
     settings_save(&g.s);
     if (g.s.play_sound)
         play_capture_sound();
-    wsprintfW(msg, L"Saved %s", name);
+    if (saved && copied)
+        wsprintfW(msg, L"Saved %s and copied", name);
+    else if (saved)
+        wsprintfW(msg, L"Saved %s", name);
+    else if (copied)
+        wcscpy(msg, L"Copied to clipboard");
+    else
+        wcscpy(msg, L"Capture finished");
     set_status(msg);
     balloon(L"Snap Capture", msg);
 }
@@ -777,8 +786,9 @@ static void on_click(int hit)
             p = chk_ptr(hit - HIT_C0);
             if (p) {
                 *p = !*p;
-                if (hit == HIT_C2)
-                    register_hk();
+                if ((hit == HIT_C2 || hit == HIT_C3) &&
+                    !g.s.save_file && !g.s.copy_clipboard)
+                    *p = 1;
                 settings_save(&g.s);
                 InvalidateRect(g.hwnd, NULL, FALSE);
             }
@@ -807,7 +817,6 @@ static int accept_hotkey(UINT vk, UINT msg)
         mod |= MOD_WIN;
     g.s.hotkey_vk = vk;
     g.s.hotkey_mod = mod;
-    g.s.use_hotkey = 1;
     g.capturing_hotkey = 0;
     settings_save(&g.s);
     register_hk();

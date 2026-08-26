@@ -50,13 +50,13 @@ typedef struct Settings {
     int  include_cursor;
     int  hide_window;
     int  delay_sec;
-    int  use_hotkey;
     UINT hotkey_vk;
     UINT hotkey_mod;
 
     wchar_t folder[MAX_PATH];
     int  format;
     int  jpeg_quality;
+    int  save_file;
     int  copy_clipboard;
 
     wchar_t prefix[64];
