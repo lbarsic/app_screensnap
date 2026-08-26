@@ -216,22 +216,136 @@ int save_bitmap(HBITMAP hbmp, const wchar_t *path, int format, int jpeg_quality)
     return st == GpOk;
 }
 
+static HGLOBAL png_hglobal(HBITMAP hbmp)
+{
+    GpBitmap *bm = NULL;
+    IStream *stm = NULL;
+    HGLOBAL hg = NULL, copy = NULL;
+    LARGE_INTEGER zero;
+    ULARGE_INTEGER end;
+    SIZE_T sz;
+    void *src, *dst;
+
+    if (GdipCreateBitmapFromHBITMAP(hbmp, NULL, &bm) != GpOk || !bm)
+        return NULL;
+    if (CreateStreamOnHGlobal(NULL, TRUE, &stm) != S_OK || !stm) {
+        GdipDisposeImage((GpImage *)bm);
+        return NULL;
+    }
+    if (GdipSaveImageToStream((GpImage *)bm, stm, &EncoderPng, NULL) != GpOk) {
+        stm->lpVtbl->Release(stm);
+        GdipDisposeImage((GpImage *)bm);
+        return NULL;
+    }
+    GdipDisposeImage((GpImage *)bm);
+    zero.QuadPart = 0;
+    if (stm->lpVtbl->Seek(stm, zero, STREAM_SEEK_END, &end) != S_OK) {
+        stm->lpVtbl->Release(stm);
+        return NULL;
+    }
+    sz = (SIZE_T)end.QuadPart;
+    if (sz < 8 || stm->lpVtbl->Seek(stm, zero, STREAM_SEEK_SET, NULL) != S_OK ||
+        GetHGlobalFromStream(stm, &hg) != S_OK || !hg) {
+        stm->lpVtbl->Release(stm);
+        return NULL;
+    }
+    copy = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, sz);
+    src = GlobalLock(hg);
+    dst = copy ? GlobalLock(copy) : NULL;
+    if (src && dst)
+        memcpy(dst, src, sz);
+    if (src) GlobalUnlock(hg);
+    if (dst) GlobalUnlock(copy);
+    stm->lpVtbl->Release(stm);
+    if (!src || !dst) {
+        if (copy) GlobalFree(copy);
+        return NULL;
+    }
+    return copy;
+}
+
 int copy_clipboard(HWND owner, HBITMAP hbmp)
 {
-    HBITMAP copy;
-    if (!OpenClipboard(owner)) return 0;
+    BITMAP bm;
+    BITMAPINFO bmi;
+    HDC hdc, srcdc, dstdc;
+    HBITMAP ddb = NULL, oldsrc, olddst;
+    HGLOBAL hdib = NULL, hpng = NULL;
+    unsigned char *dest;
+    int stride, imgsize, i;
+    UINT cf_png;
+
+    if (!hbmp || !GetObject(hbmp, sizeof(bm), &bm) || bm.bmWidth < 1 || bm.bmHeight < 1)
+        return 0;
+
+    stride = ((bm.bmWidth * 24 + 31) / 32) * 4;
+    imgsize = stride * bm.bmHeight;
+
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = bm.bmWidth;
+    bmi.bmiHeader.biHeight = bm.bmHeight; /* bottom-up — required by CF_DIB consumers */
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 24;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    hdc = GetDC(NULL);
+    hdib = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE,
+                       sizeof(BITMAPINFOHEADER) + (SIZE_T)imgsize);
+    if (!hdib) {
+        ReleaseDC(NULL, hdc);
+        return 0;
+    }
+    dest = (unsigned char *)GlobalLock(hdib);
+    memcpy(dest, &bmi.bmiHeader, sizeof(BITMAPINFOHEADER));
+    if (!GetDIBits(hdc, hbmp, 0, bm.bmHeight, dest + sizeof(BITMAPINFOHEADER),
+                   &bmi, DIB_RGB_COLORS)) {
+        GlobalUnlock(hdib);
+        GlobalFree(hdib);
+        ReleaseDC(NULL, hdc);
+        return 0;
+    }
+    GlobalUnlock(hdib);
+
+    srcdc = CreateCompatibleDC(hdc);
+    dstdc = CreateCompatibleDC(hdc);
+    ddb = CreateCompatibleBitmap(hdc, bm.bmWidth, bm.bmHeight);
+    oldsrc = (HBITMAP)SelectObject(srcdc, hbmp);
+    olddst = (HBITMAP)SelectObject(dstdc, ddb);
+    BitBlt(dstdc, 0, 0, bm.bmWidth, bm.bmHeight, srcdc, 0, 0, SRCCOPY);
+    SelectObject(srcdc, oldsrc);
+    SelectObject(dstdc, olddst);
+    DeleteDC(srcdc);
+    DeleteDC(dstdc);
+    ReleaseDC(NULL, hdc);
+
+    hpng = png_hglobal(hbmp);
+
+    for (i = 0; i < 10; i++) {
+        if (OpenClipboard(owner))
+            break;
+        Sleep(20);
+    }
+    if (i >= 10) {
+        GlobalFree(hdib);
+        if (ddb) DeleteObject(ddb);
+        if (hpng) GlobalFree(hpng);
+        return 0;
+    }
+
     EmptyClipboard();
-    copy = (HBITMAP)CopyImage(hbmp, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
-    if (!copy) {
-        CloseClipboard();
-        return 0;
-    }
-    if (!SetClipboardData(CF_BITMAP, copy)) {
-        DeleteObject(copy);
-        CloseClipboard();
-        return 0;
-    }
+    if (SetClipboardData(CF_DIB, hdib))
+        hdib = NULL;
+    if (ddb && SetClipboardData(CF_BITMAP, ddb))
+        ddb = NULL;
+    cf_png = RegisterClipboardFormatW(L"PNG");
+    if (hpng && cf_png && SetClipboardData(cf_png, hpng))
+        hpng = NULL;
     CloseClipboard();
+
+    if (hdib) GlobalFree(hdib);
+    if (ddb) DeleteObject(ddb);
+    if (hpng) GlobalFree(hpng);
     return 1;
 }
 

@@ -198,6 +198,8 @@ GpStatus GDIPCALL GdipGetImageGraphicsContext(GpImage *img, GpGraphics **g);
 GpStatus GDIPCALL GdipDisposeImage(GpImage *img);
 GpStatus GDIPCALL GdipSaveImageToFile(GpImage *img, const WCHAR *path, const CLSID *clsid,
                                       const GpEncoderParameters *params);
+GpStatus GDIPCALL GdipSaveImageToStream(GpImage *img, void *stream, const CLSID *clsid,
+                                        const GpEncoderParameters *params);
 
 int  gdip_init(ULONG_PTR *token);
 void fill_round_rect(GpGraphics *g, ARGB color, float x, float y, float w, float h, float r);
