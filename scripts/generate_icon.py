@@ -1,4 +1,4 @@
-"""Build assets/app.ico from a generated crop-mark glyph.
+"""Build assets/app.ico from the C-frame plus a camera in the hole.
 
 Windows Explorer ignores PNG-compressed icons under 256px inside a PE
 file, which is why a 256-only .ico shows up as the generic icon.
@@ -95,41 +95,66 @@ def write_ico(images: list[Image.Image], dest: Path) -> None:
     dest.write_bytes(b"".join((struct.pack("<HHH", 0, 1, count), entries, *blobs)))
 
 
-LIGHT = (2, 156, 255, 255)
-DARK = (0, 98, 177, 255)
+FRAME = ASSETS / "c_frame.png"
+
+CYAN = (2, 156, 255, 255)
+NAVY = (15, 23, 42, 255)
+GLASS = (186, 224, 255, 255)
+RED = (239, 68, 68, 255)
 
 
-def _ring_mask(s: int) -> Image.Image:
-    """Thick rounded-square ring — same proportions as the PDF Password Remover C."""
-    mask = Image.new("L", (s, s), 0)
-    d = ImageDraw.Draw(mask)
-    r_out = int(round(s * 0.22))
-    thick = s // 4
-    r_in = max(4, int(round(s * 0.08)))
-    d.rounded_rectangle([0, 0, s - 1, s - 1], radius=r_out, fill=255)
-    d.rounded_rectangle(
-        [thick, thick, s - 1 - thick, s - 1 - thick], radius=r_in, fill=0
-    )
+def _r(size: int, v: float) -> int:
+    return int(round(v * size / 512.0))
+
+
+def _hole_mask(frame: Image.Image) -> Image.Image:
+    """Opaque mask of the C's inner hole (flood-fill from the center)."""
+    px = frame.load()
+    w, h = frame.size
+    mask = Image.new("L", (w, h), 0)
+    mp = mask.load()
+    stack = [(w // 2, h // 2)]
+    seen = set()
+    while stack:
+        x, y = stack.pop()
+        if (x, y) in seen or x < 0 or y < 0 or x >= w or y >= h:
+            continue
+        seen.add((x, y))
+        if px[x, y][3] > 32:
+            continue
+        mp[x, y] = 255
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
     return mask
 
 
-def _layer(size: int, color: tuple[int, int, int, int], ss: int = 4) -> Image.Image:
-    mask = _ring_mask(size * ss).resize((size, size), Image.Resampling.LANCZOS)
-    layer = Image.new("RGBA", (size, size), color)
-    layer.putalpha(mask)
-    return layer
+def _draw_camera(im: Image.Image) -> None:
+    """Simple camera sitting in the C's hole (centered on a 512 canvas)."""
+    d = ImageDraw.Draw(im)
+    s = im.size[0]
+
+    def p(v):
+        return _r(s, v)
+
+    d.rounded_rectangle([p(168), p(214), p(344), p(348)], radius=p(28), fill=CYAN)
+    d.rounded_rectangle([p(286), p(188), p(334), p(224)], radius=p(12), fill=CYAN)
+    d.ellipse([p(214), p(232), p(298), p(316)], fill=NAVY)
+    d.ellipse([p(230), p(248), p(282), p(300)], fill=GLASS)
+    d.ellipse([p(244), p(262), p(268), p(286)], fill=CYAN)
+    d.ellipse([p(184), p(232), p(208), p(256)], fill=RED)
 
 
 def draw_logo(size: int = 512) -> Image.Image:
-    """Capture-window mark in the PDF Password Remover icon language.
-
-    Same cyan face, dark right-hand extrusion, and rounded-square ring;
-    the ring stays closed so it reads as a screenshot frame instead of a C.
-    """
-    dx = max(1, int(round(size * 0.07)))
+    """PDF-style C with a camera in the hole."""
+    frame = Image.open(FRAME).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+    hole = _hole_mask(frame)
+    plate = Image.new("RGBA", (size, size), NAVY)
+    plate.putalpha(hole)
+    cam = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    _draw_camera(cam)
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    canvas.alpha_composite(_layer(size, DARK), (dx, 0))
-    canvas.alpha_composite(_layer(size, LIGHT), (0, 0))
+    canvas.alpha_composite(plate)
+    canvas.alpha_composite(cam)
+    canvas.alpha_composite(frame)
     return canvas
 
 
