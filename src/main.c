@@ -970,9 +970,28 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void dpi_aware(void)
 {
-    typedef BOOL (WINAPI *Fn)(void);
-    Fn fn = (Fn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware");
-    if (fn) fn();
+    HMODULE user = GetModuleHandleW(L"user32.dll");
+    typedef BOOL (WINAPI *CtxFn)(HANDLE);
+    typedef HRESULT (WINAPI *AwFn)(int);
+    typedef BOOL (WINAPI *DpiFn)(void);
+    CtxFn ctx;
+    AwFn aw;
+    DpiFn dpi;
+    HMODULE shcore;
+
+    ctx = (CtxFn)GetProcAddress(user, "SetProcessDpiAwarenessContext");
+    if (ctx && ctx((HANDLE)(INT_PTR)-4)) /* PER_MONITOR_AWARE_V2 */
+        return;
+
+    shcore = LoadLibraryW(L"shcore.dll");
+    if (shcore) {
+        aw = (AwFn)GetProcAddress(shcore, "SetProcessDpiAwareness");
+        if (aw && aw(2) == S_OK) /* PROCESS_PER_MONITOR_DPI_AWARE */
+            return;
+    }
+
+    dpi = (DpiFn)GetProcAddress(user, "SetProcessDPIAware");
+    if (dpi) dpi();
 }
 
 static void set_app_id(void)

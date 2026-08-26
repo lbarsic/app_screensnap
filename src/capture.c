@@ -79,14 +79,73 @@ void draw_text(GpGraphics *g, const wchar_t *s, float x, float y, float w, float
     GdipDeleteFontFamily(fam);
 }
 
+typedef struct {
+    RECT r;
+    int any;
+} MonitorUnion;
+
+static BOOL CALLBACK union_monitors(HMONITOR mon, HDC hdc, LPRECT rc, LPARAM lp)
+{
+    MONITORINFO mi;
+    MonitorUnion *u = (MonitorUnion *)lp;
+    (void)hdc;
+    (void)rc;
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfo(mon, &mi))
+        return TRUE;
+    if (!u->any) {
+        u->r = mi.rcMonitor;
+        u->any = 1;
+    } else {
+        if (mi.rcMonitor.left   < u->r.left)   u->r.left   = mi.rcMonitor.left;
+        if (mi.rcMonitor.top    < u->r.top)    u->r.top    = mi.rcMonitor.top;
+        if (mi.rcMonitor.right  > u->r.right)  u->r.right  = mi.rcMonitor.right;
+        if (mi.rcMonitor.bottom > u->r.bottom) u->r.bottom = mi.rcMonitor.bottom;
+    }
+    return TRUE;
+}
+
 static void virtual_origin(int *x, int *y, int *w, int *h)
 {
-    *x = GetSystemMetrics(SM_XVIRTUALSCREEN);
-    *y = GetSystemMetrics(SM_YVIRTUALSCREEN);
-    *w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-    *h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    MonitorUnion u;
+    memset(&u, 0, sizeof(u));
+    EnumDisplayMonitors(NULL, NULL, union_monitors, (LPARAM)&u);
+    if (u.any) {
+        *x = u.r.left;
+        *y = u.r.top;
+        *w = u.r.right - u.r.left;
+        *h = u.r.bottom - u.r.top;
+    } else {
+        *x = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        *y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        *w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        *h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    }
     if (*w <= 0) *w = GetSystemMetrics(SM_CXSCREEN);
     if (*h <= 0) *h = GetSystemMetrics(SM_CYSCREEN);
+}
+
+#ifndef DWMWA_EXTENDED_FRAME_BOUNDS
+#define DWMWA_EXTENDED_FRAME_BOUNDS 9
+#endif
+
+static int window_frame_rect(HWND hwnd, RECT *r)
+{
+    typedef HRESULT (WINAPI *DwmAttrFn)(HWND, DWORD, PVOID, DWORD);
+    static DwmAttrFn fn;
+    static int tried;
+
+    if (!tried) {
+        HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+        if (dwm)
+            fn = (DwmAttrFn)GetProcAddress(dwm, "DwmGetWindowAttribute");
+        tried = 1;
+    }
+    if (fn && fn(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, r, sizeof(*r)) == S_OK) {
+        if (r->right > r->left && r->bottom > r->top)
+            return 1;
+    }
+    return GetWindowRect(hwnd, r);
 }
 
 static void blit_cursor(HDC hdc, int ox, int oy)
@@ -166,7 +225,7 @@ int capture_window(HWND hwnd, int include_cursor, HBITMAP *out)
     if (!hwnd || !IsWindow(hwnd)) return 0;
     if (IsIconic(hwnd))
         ShowWindow(hwnd, SW_RESTORE);
-    GetWindowRect(hwnd, &r);
+    window_frame_rect(hwnd, &r);
     return capture_rect(&r, include_cursor, out);
 }
 

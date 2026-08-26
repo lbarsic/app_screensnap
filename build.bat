@@ -47,7 +47,7 @@ if errorlevel 1 goto :fail
 %CC% -O2 -Wall -DUNICODE -D_UNICODE -DWINVER=0x0501 -D_WIN32_WINNT=0x0501 -c src\capture.c -o src\capture.o
 if errorlevel 1 goto :fail
 
-%WINDRES% -I. src\app.rc -O coff -o src\app.res
+%WINDRES% -I. -Isrc src\app.rc -O coff -o src\app.res
 if errorlevel 1 goto :fail
 
 echo  [3/3]  Linking...

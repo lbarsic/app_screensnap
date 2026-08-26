@@ -23,8 +23,8 @@ all: $(OUT)
 icon:
 	python3 scripts/generate_icon.py
 
-$(RES): src/app.rc assets/app.ico
-	$(WINDRES) -I. src/app.rc -O coff -o $@
+$(RES): src/app.rc src/app.manifest assets/app.ico
+	$(WINDRES) -I. -Isrc src/app.rc -O coff -o $@
 
 src/%.o: src/%.c src/snap.h
 	$(CC) $(CFLAGS) -c $< -o $@
