@@ -59,6 +59,7 @@ typedef struct App {
     int busy;
     int countdown;
     int tray_added;
+    int shown_before_capture;
     wchar_t status[256];
     HWND edFolder, edPrefix, edDelay, edQual, edDigits, edNext;
     RECT rcClose, rcMin, rcExit, rcMinBtn, rcBrowse, rcOpen, rcHotkey;
@@ -622,6 +623,16 @@ static void finish_capture(HBITMAP bmp)
     balloon(L"Snap Capture", msg);
 }
 
+static void restore_after_capture(void)
+{
+    g.busy = 0;
+    if (g.shown_before_capture)
+        show_main();
+    else
+        hide_main();
+    InvalidateRect(g.hwnd, NULL, FALSE);
+}
+
 static void do_capture(void)
 {
     HBITMAP bmp = NULL;
@@ -639,43 +650,33 @@ static void do_capture(void)
 
     if (g.s.mode == MODE_RECT) {
         if (!overlay_pick_rect(g.inst, g.s.show_crosshairs, &r)) {
-            g.busy = 0;
-            if (!g.s.start_minimized)
-                show_main();
             set_status(L"Capture cancelled");
+            restore_after_capture();
             return;
         }
         Sleep(80);
         if (!capture_rect(&r, g.s.include_cursor, &bmp)) {
-            g.busy = 0;
-            show_main();
             set_status(L"Capture failed");
+            restore_after_capture();
             return;
         }
     } else if (g.s.mode == MODE_WIN) {
         target = top_visible_window(g.hwnd);
         if (!capture_window(target, g.s.include_cursor, &bmp)) {
-            g.busy = 0;
-            show_main();
             set_status(L"Could not capture the window");
+            restore_after_capture();
             return;
         }
     } else {
         if (!capture_virtual_screen(g.s.include_cursor, &bmp)) {
-            g.busy = 0;
-            show_main();
             set_status(L"Capture failed");
+            restore_after_capture();
             return;
         }
     }
 
     finish_capture(bmp);
-    g.busy = 0;
-    if (!g.s.start_minimized)
-        show_main();
-    else
-        hide_main();
-    InvalidateRect(g.hwnd, NULL, FALSE);
+    restore_after_capture();
 }
 
 static void start_capture(void)
@@ -683,6 +684,7 @@ static void start_capture(void)
     if (g.busy) return;
     read_edits();
     settings_save(&g.s);
+    g.shown_before_capture = IsWindowVisible(g.hwnd);
     if (g.s.delay_sec > 0) {
         g.countdown = g.s.delay_sec;
         g.busy = 1;

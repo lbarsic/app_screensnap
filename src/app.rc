@@ -3,8 +3,8 @@
 1 ICON "../assets/app.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,2,1,0
-PRODUCTVERSION  1,2,1,0
+FILEVERSION     1,2,2,0
+PRODUCTVERSION  1,2,2,0
 FILEFLAGSMASK   0x3F
 FILEFLAGS       0
 FILEOS          0x40004
@@ -17,12 +17,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "lbarsic"
             VALUE "FileDescription",  "Snap Capture"
-            VALUE "FileVersion",      "1.2.1"
+            VALUE "FileVersion",      "1.2.2"
             VALUE "InternalName",     "Snap_Capture"
             VALUE "LegalCopyright",   ""
             VALUE "OriginalFilename", "Snap_Capture.exe"
             VALUE "ProductName",      "Snap Capture"
-            VALUE "ProductVersion",   "1.2.1"
+            VALUE "ProductVersion",   "1.2.2"
         END
     END
     BLOCK "VarFileInfo"
