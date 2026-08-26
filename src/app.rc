@@ -4,8 +4,8 @@
 1 24 "app.manifest"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,4,1,0
-PRODUCTVERSION  1,4,1,0
+FILEVERSION     1,4,2,0
+PRODUCTVERSION  1,4,2,0
 FILEFLAGSMASK   0x3F
 FILEFLAGS       0
 FILEOS          0x40004
@@ -18,12 +18,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "lbarsic"
             VALUE "FileDescription",  "SnipCap"
-            VALUE "FileVersion",      "1.4.1"
+            VALUE "FileVersion",      "1.4.2"
             VALUE "InternalName",     "SnipCap"
             VALUE "LegalCopyright",   ""
             VALUE "OriginalFilename", "SnipCap.exe"
             VALUE "ProductName",      "SnipCap"
-            VALUE "ProductVersion",   "1.4.1"
+            VALUE "ProductVersion",   "1.4.2"
         END
     END
     BLOCK "VarFileInfo"
