@@ -8,11 +8,11 @@ Works on **Windows XP through Windows 11**. One `.exe`, no install, no extra run
 
 ## Download
 
-**[SnipCap.exe](https://github.com/lbarsic/app_screensnap/releases/latest/download/SnipCap.exe)**
+**[SnipCap.exe](https://github.com/lbarsic/snipcap/releases/latest/download/SnipCap.exe)**
 
 Double-click to run.
 
-Or grab it from the [Releases](https://github.com/lbarsic/app_screensnap/releases) page.
+Or grab it from the [Releases](https://github.com/lbarsic/snipcap/releases) page.
 
 ---
 
