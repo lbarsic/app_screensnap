@@ -9,7 +9,7 @@
 #endif
 
 #define WIN_W    720
-#define WIN_H    812
+#define WIN_H    768
 #define UI_W_DEF ((WIN_W * 7) / 10)
 #define UI_H_DEF ((WIN_H * 7) / 10)
 #define UI_W_MIN (WIN_W / 2)
@@ -26,8 +26,6 @@
 #define SEC_GAP  6
 #define CARD_GAP 12
 #define INNER    8
-#define BTN_H    44
-#define BTN_GAP  10
 #define CAP_H    (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
 #define SAVE_H   (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
 #define FILE_H   (CARD_PAD + LAB_H + 4 + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + 18 + CARD_PAD)
@@ -79,11 +77,11 @@ typedef struct App {
     int shown_before_capture;
     wchar_t status[256];
     HWND edFolder, edPrefix, edDelay, edDigits, edNext;
-    RECT rcClose, rcMin, rcExit, rcMinBtn, rcBrowse, rcOpen, rcHotkey;
+    RECT rcClose, rcMin, rcBrowse, rcOpen, rcHotkey;
     RECT rcMode[3], rcFmt[3], rcSep[3];
     RECT rcChk[12];
     RECT rcSpin[8];
-    RECT rcTitleBar, rcClient;
+    RECT rcTitleBar, rcStatus;
     int dpi;
     int scale;
     int font_px;
@@ -97,6 +95,12 @@ static ULONG_PTR g_gdip;
 #endif
 #ifndef WM_GETDPISCALEDSIZE
 #define WM_GETDPISCALEDSIZE 0x02E4
+#endif
+#ifndef WM_NCUAHDRAWCAPTION
+#define WM_NCUAHDRAWCAPTION 0x00AE
+#endif
+#ifndef WM_NCUAHDRAWFRAME
+#define WM_NCUAHDRAWFRAME 0x00AF
 #endif
 
 static int S(int v)
@@ -227,11 +231,77 @@ static void set_status(const wchar_t *s)
     if (g.hwnd) InvalidateRect(g.hwnd, NULL, FALSE);
 }
 
-static void place(HWND h, const RECT *r, int pad)
+static void theme_off(HWND hwnd)
 {
-    SetWindowPos(h, NULL, r->left + pad, r->top + pad,
-                 (r->right - r->left) - pad * 2, (r->bottom - r->top) - pad * 2,
-                 SWP_NOZORDER);
+    typedef HRESULT (WINAPI *Fn)(HWND, LPCWSTR, LPCWSTR);
+    static Fn fn;
+    static int tried;
+    if (!tried) {
+        HMODULE m = LoadLibraryW(L"uxtheme.dll");
+        if (m)
+            fn = (Fn)GetProcAddress(m, "SetWindowTheme");
+        tried = 1;
+    }
+    if (fn && hwnd)
+        fn(hwnd, L"", L"");
+}
+
+static void chrome_fix(HWND hwnd)
+{
+    typedef HRESULT (WINAPI *Fn)(HWND, DWORD, LPCVOID, DWORD);
+    static Fn set;
+    static int tried;
+    int v;
+    DWORD none;
+
+    theme_off(hwnd);
+    if (!tried) {
+        HMODULE m = LoadLibraryW(L"dwmapi.dll");
+        if (m)
+            set = (Fn)GetProcAddress(m, "DwmSetWindowAttribute");
+        tried = 1;
+    }
+    if (!set || !hwnd)
+        return;
+    v = 1; /* DWMNCRP_DISABLED */
+    set(hwnd, 2, &v, sizeof(v));
+    v = 1; /* DWMWA_ALLOW_NCPAINT */
+    set(hwnd, 4, &v, sizeof(v));
+    v = 1; /* immersive dark mode (19/20) */
+    set(hwnd, 20, &v, sizeof(v));
+    set(hwnd, 19, &v, sizeof(v));
+    none = 0xFFFFFFFE; /* DWMWA_COLOR_NONE */
+    set(hwnd, 34, &none, sizeof(none)); /* border */
+    set(hwnd, 35, &none, sizeof(none)); /* caption */
+}
+
+/* EDIT paints at the top of its HWND. Size the HWND to the font and
+   center it in the field so the text sits on the vertical midline. */
+static void place(HWND h, const RECT *r, int hpad)
+{
+    TEXTMETRICW tm;
+    HDC hdc;
+    HFONT old;
+    int fh, top, height, boxh;
+
+    boxh = r->bottom - r->top;
+    fh = g.font_px > 0 ? g.font_px : 13;
+    hdc = GetDC(h);
+    old = (HFONT)SelectObject(hdc, g.font);
+    if (GetTextMetricsW(hdc, &tm) && tm.tmHeight > 0)
+        fh = tm.tmHeight;
+    if (old)
+        SelectObject(hdc, old);
+    ReleaseDC(h, hdc);
+
+    height = fh + 2;
+    if (height > boxh - 2)
+        height = boxh - 2;
+    if (height < 8)
+        height = (boxh > 10) ? boxh - 4 : boxh;
+    top = r->top + (boxh - height) / 2;
+    SetWindowPos(h, NULL, r->left + hpad, top,
+                 (r->right - r->left) - hpad * 2, height, SWP_NOZORDER);
 }
 
 static void read_edits(void)
@@ -279,7 +349,6 @@ static int *chk_ptr(int i)
     case 4: return &g.s.use_number;
     case 5: return &g.s.use_date;
     case 6: return &g.s.use_time;
-    case 7: return &g.s.minimize_tray;
     case 8: return &g.s.start_minimized;
     case 9: return &g.s.play_sound;
     case 10: return &g.s.show_notify;
@@ -310,6 +379,7 @@ static void apply_round_rgn(HWND hwnd)
     DeleteObject(round);
     DeleteObject(bottom);
     SetWindowRgn(hwnd, rgn, TRUE);
+    chrome_fix(hwnd);
 }
 
 static void recreate_font(void)
@@ -381,7 +451,7 @@ static void apply_dpi(HWND hwnd, int dpi, const RECT *pos)
 static void layout_edits(void)
 {
     RECT cr, rf, rp, rd, rdig, rnext;
-    int col, cw, y, cy, bw, right, i;
+    int col, cw, y, cy, bw, right;
     GetClientRect(g.hwnd, &cr);
     col = (cr.right - S(COL_W)) / 2;
     if (col < S(16)) col = S(16);
@@ -406,9 +476,12 @@ static void layout_edits(void)
 
     cy += S(CTRL_H) + S(ROW_GAP);
     g.rcHotkey = R(col + S(CARD_PAD) + S(56), cy, S(148), S(CTRL_H));
-    g.rcSpin[2] = R(right - S(28), cy, S(28), S(CTRL_H));
-    g.rcSpin[0] = R(right - S(28) - S(4) - S(48), cy, S(48), S(CTRL_H));
-    g.rcSpin[1] = R(right - S(28) - S(4) - S(48) - S(4) - S(28), cy, S(28), S(CTRL_H));
+    {
+        int unitw = S(32), plus = S(28), minus = S(28), field = S(52), gap = S(4);
+        g.rcSpin[2] = R(right - unitw - plus, cy, plus, S(CTRL_H));
+        g.rcSpin[0] = R(right - unitw - plus - gap - field, cy, field, S(CTRL_H));
+        g.rcSpin[1] = R(right - unitw - plus - gap - field - gap - minus, cy, minus, S(CTRL_H));
+    }
     rd = g.rcSpin[0];
 
     y += S(CAP_H) + S(CARD_GAP) + S(SEC_H) + S(SEC_GAP); /* save card */
@@ -439,22 +512,24 @@ static void layout_edits(void)
     cy += S(CTRL_H) + S(ROW_GAP);
     g.rcChk[5] = R(col + S(CARD_PAD), cy, S(80), S(CTRL_H));
     g.rcChk[6] = R(col + S(CARD_PAD) + S(88), cy, S(80), S(CTRL_H));
-    for (i = 0; i < 3; i++)
-        g.rcSep[i] = R(right - S(56) * (3 - i) - S(6) * (2 - i), cy, S(56), S(CTRL_H));
+    {
+        int sx = g.rcChk[6].right + S(14) + S(70);
+        g.rcSep[0] = R(sx, cy, S(44), S(CTRL_H));
+        g.rcSep[1] = R(sx + S(44) + S(6), cy, S(56), S(CTRL_H));
+        g.rcSep[2] = R(sx + S(44) + S(6) + S(56) + S(6), cy, S(40), S(CTRL_H));
+    }
 
     y += S(FILE_H) + S(CARD_GAP) + S(SEC_H) + S(SEC_GAP); /* options card */
     cy = y + S(CARD_PAD);
-    g.rcChk[7]  = R(col + S(CARD_PAD), cy, S(196), S(CTRL_H));
-    g.rcChk[8]  = R(col + S(CARD_PAD) + S(208), cy, S(176), S(CTRL_H));
-    g.rcChk[9]  = R(col + S(CARD_PAD) + S(396), cy, S(140), S(CTRL_H));
+    memset(&g.rcChk[7], 0, sizeof(g.rcChk[7]));
+    g.rcChk[8]  = R(col + S(CARD_PAD), cy, S(176), S(CTRL_H));
+    g.rcChk[9]  = R(col + S(CARD_PAD) + S(188), cy, S(140), S(CTRL_H));
+    g.rcChk[10] = R(col + S(CARD_PAD) + S(340), cy, S(200), S(CTRL_H));
     cy += S(CTRL_H) + S(ROW_GAP);
-    g.rcChk[10] = R(col + S(CARD_PAD), cy, S(196), S(CTRL_H));
-    g.rcChk[11] = R(col + S(CARD_PAD) + S(208), cy, cw - S(CARD_PAD) * 2 - S(208), S(CTRL_H));
+    g.rcChk[11] = R(col + S(CARD_PAD), cy, cw - S(CARD_PAD) * 2, S(CTRL_H));
 
-    y += S(OPT_H) + S(10) + S(18) + S(8);
-    bw = (cw - S(BTN_GAP)) / 2;
-    g.rcMinBtn = R(col, y, bw, S(BTN_H));
-    g.rcExit   = R(col + bw + S(BTN_GAP), y, bw, S(BTN_H));
+    y += S(OPT_H) + S(10);
+    g.rcStatus = R(col, y, cw, S(18));
 
     if (g.edFolder) place(g.edFolder, &rf, S(8));
     if (g.edPrefix) place(g.edPrefix, &rp, S(8));
@@ -468,8 +543,6 @@ static int hit_test(int x, int y)
     int i;
     if (in_rect(&g.rcClose, x, y)) return HIT_CLOSE;
     if (in_rect(&g.rcMin, x, y)) return HIT_MIN;
-    if (in_rect(&g.rcExit, x, y)) return HIT_EXIT;
-    if (in_rect(&g.rcMinBtn, x, y)) return HIT_MINBTN;
     if (in_rect(&g.rcBrowse, x, y)) return HIT_BROWSE;
     if (in_rect(&g.rcOpen, x, y)) return HIT_OPEN;
     if (in_rect(&g.rcHotkey, x, y)) return HIT_HOTKEY;
@@ -496,8 +569,7 @@ static LRESULT nc_hit(HWND hwnd, LPARAM lp)
     ScreenToClient(hwnd, &pt);
     GetClientRect(hwnd, &cr);
 
-    if (in_rect(&g.rcClose, pt.x, pt.y) || in_rect(&g.rcMin, pt.x, pt.y) ||
-        in_rect(&g.rcExit, pt.x, pt.y) || in_rect(&g.rcMinBtn, pt.x, pt.y))
+    if (in_rect(&g.rcClose, pt.x, pt.y) || in_rect(&g.rcMin, pt.x, pt.y))
         return HTCLIENT;
 
     grip = S(8);
@@ -603,7 +675,7 @@ static void paint(HWND hwnd)
     const wchar_t *chkl[12] = {
         L"Include cursor", L"Hide window while capturing", L"Save to file",
         L"Copy to clipboard", L"Number", L"Date", L"Time",
-        L"Minimize to tray", L"Start minimized", L"Play sound",
+        L"", L"Start minimized", L"Play sound",
         L"Show notification", L"Show crosshairs in Rectangle Mode"
     };
 
@@ -678,6 +750,8 @@ static void paint(HWND hwnd)
     draw_spin_btn(gr, &g.rcSpin[1], L"−", hover == HIT_SDN);
     draw_entry_bg(gr, &rd);
     draw_spin_btn(gr, &g.rcSpin[2], L"+", hover == HIT_SUP);
+    draw_text(gr, L"sec", (float)g.rcSpin[2].right, (float)rd.top,
+              (float)S(32), (float)S(CTRL_H), (float)S(12), 0, C_MUTED, StringAlignmentCenter);
 
     /* SAVE TO */
     y += S(CAP_H) + S(CARD_GAP);
@@ -714,8 +788,8 @@ static void paint(HWND hwnd)
     draw_entry_bg(gr, &rnext);
     draw_check(gr, &g.rcChk[5], g.s.use_date, chkl[5]);
     draw_check(gr, &g.rcChk[6], g.s.use_time, chkl[6]);
-    draw_text(gr, L"Separator", (float)(g.rcSep[0].left - S(78)), (float)g.rcSep[0].top,
-              (float)S(74), (float)S(CTRL_H), (float)S(12), 0, C_MUTED, StringAlignmentFar);
+    draw_text(gr, L"Separator", (float)(g.rcChk[6].right + S(14)), (float)g.rcSep[0].top,
+              (float)S(66), (float)S(CTRL_H), (float)S(12), 0, C_MUTED, StringAlignmentNear);
     for (i = 0; i < 3; i++)
         draw_btn(gr, &g.rcSep[i], seps[i],
                  g.s.sep == i ? C_ACCENT : C_GRAY, g.s.sep == i ? C_ACCENTH : C_GRAYH,
@@ -734,12 +808,12 @@ static void paint(HWND hwnd)
     draw_text(gr, L"OPTIONS", (float)col, (float)y, (float)cw, (float)S(SEC_H), (float)S(11), 1, C_MUTED, StringAlignmentNear);
     y += S(SEC_H) + S(SEC_GAP);
     fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)S(OPT_H), (float)S(12));
-    for (i = 7; i < 12; i++)
+    for (i = 8; i < 12; i++)
         draw_check(gr, &g.rcChk[i], *chk_ptr(i), chkl[i]);
 
-    draw_text(gr, g.status, (float)col, (float)(g.rcMinBtn.top - S(26)), (float)cw, (float)S(18), (float)S(12), 0, C_MUTED, StringAlignmentCenter);
-    draw_btn(gr, &g.rcMinBtn, L"Minimize", C_GRAY, C_GRAYH, hover == HIT_MINBTN, 10);
-    draw_btn(gr, &g.rcExit, L"Exit", C_ACCENT, C_ACCENTH, hover == HIT_EXIT, 10);
+    draw_text(gr, g.status, (float)g.rcStatus.left, (float)g.rcStatus.top,
+              (float)(g.rcStatus.right - g.rcStatus.left), (float)S(18),
+              (float)S(12), 0, C_MUTED, StringAlignmentCenter);
 
     {
         GpPen *pen = NULL;
@@ -974,10 +1048,12 @@ static void start_capture(void)
 static HWND make_edit(HWND parent, int id, int num)
 {
     HWND h = CreateWindowExW(0, L"EDIT", L"",
-                             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP |
-                             (num ? (ES_NUMBER | ES_CENTER) : 0),
+                             WS_CHILD | WS_VISIBLE | WS_TABSTOP |
+                             (num ? (ES_NUMBER | ES_CENTER) : ES_AUTOHSCROLL),
                              0, 0, 10, 10, parent, (HMENU)(INT_PTR)id, g.inst, NULL);
     SendMessageW(h, WM_SETFONT, (WPARAM)g.font, TRUE);
+    SendMessageW(h, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(0, 0));
+    theme_off(h);
     return h;
 }
 
@@ -990,13 +1066,11 @@ static void on_click(int hit)
     }
     switch (hit) {
     case HIT_CLOSE:
-    case HIT_EXIT:
         read_edits();
         settings_save(&g.s);
         DestroyWindow(g.hwnd);
         break;
     case HIT_MIN:
-    case HIT_MINBTN:
         hide_main();
         break;
     case HIT_BROWSE:
@@ -1099,6 +1173,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         update_scale(hwnd);
         maybe_recreate_font();
         apply_round_rgn(hwnd);
+        chrome_fix(hwnd);
         layout_edits();
         add_tray();
         register_hk();
@@ -1139,6 +1214,15 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return nc_hit(hwnd, lp);
     case WM_NCCALCSIZE:
         return 0;
+    case WM_NCACTIVATE:
+        /* lParam -1: apply active state without painting the default frame. */
+        DefWindowProcW(hwnd, msg, wp, (LPARAM)-1);
+        return TRUE;
+    case WM_NCPAINT:
+        return 0;
+    case WM_NCUAHDRAWCAPTION:
+    case WM_NCUAHDRAWFRAME:
+        return 0;
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT:
@@ -1160,7 +1244,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g.hover = h;
             InvalidateRect(hwnd, NULL, FALSE);
         }
-        if (h == HIT_EXIT || h == HIT_MINBTN || h == HIT_BROWSE || h == HIT_OPEN ||
+        if (h == HIT_BROWSE || h == HIT_OPEN ||
             h == HIT_HOTKEY || h == HIT_CLOSE || h == HIT_MIN)
             SetCursor(LoadCursor(NULL, IDC_HAND));
         else

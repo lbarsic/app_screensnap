@@ -22,7 +22,7 @@ Or grab it from the [Releases](https://github.com/lbarsic/app_screensnap/release
 2. Double-click to run.
 3. Pick a **save folder**, the **filename text/number**, and a **hotkey** (default **F6**).
 4. Press the hotkey to save a snapshot.
-5. **Minimize** sends the app to the tray. **Exit** quits.
+5. The title-bar **–** sends the app to the tray. **×** quits.
 
 The window opens about 30% smaller the first time. Drag the bottom-right corner (or any edge) to resize; that size is remembered.
 
@@ -54,11 +54,12 @@ Example with text `Snap`, number `001`, separator `_`:
 Existing files are never overwritten — the number increases automatically.
 
 ### Options
-- Minimize to tray (close hides the window; use the tray icon to show or exit)
 - Start minimized
 - Play sound after capture
 - Notification with the saved file name
 - Show crosshairs in Rectangle Mode
+
+The tray icon is always available: left-click to show the window, right-click for Capture Now / Show / Exit.
 
 ---
 
