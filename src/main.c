@@ -8,16 +8,10 @@
 #endif
 #endif
 
-#define WIN_W    720
-#define WIN_H    768
-#define UI_W_DEF ((WIN_W * 7) / 10)
-#define UI_H_DEF ((WIN_H * 7) / 10)
-#define UI_W_MIN (WIN_W / 2)
-#define UI_H_MIN (WIN_H / 2)
 #define COL_W    640
 #define TITLE_H  32
 #define PAD_TOP  14
-#define PAD_BOT  18
+#define PAD_BOT  12
 #define CARD_PAD 16
 #define ROW_GAP  8
 #define CTRL_H   32
@@ -26,10 +20,23 @@
 #define SEC_GAP  6
 #define CARD_GAP 12
 #define INNER    8
+#define STAT_GAP 6
+#define STAT_H   18
 #define CAP_H    (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
 #define SAVE_H   (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
 #define FILE_H   (CARD_PAD + LAB_H + 4 + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + 18 + CARD_PAD)
 #define OPT_H    (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
+#define WIN_W    720
+#define WIN_H    (TITLE_H + PAD_TOP \
+                 + SEC_H + SEC_GAP + CAP_H + CARD_GAP \
+                 + SEC_H + SEC_GAP + SAVE_H + CARD_GAP \
+                 + SEC_H + SEC_GAP + FILE_H + CARD_GAP \
+                 + SEC_H + SEC_GAP + OPT_H \
+                 + STAT_GAP + STAT_H + PAD_BOT)
+#define UI_W_DEF ((WIN_W * 84) / 100)
+#define UI_H_DEF ((WIN_H * 84) / 100)
+#define UI_W_MIN (WIN_W / 2)
+#define UI_H_MIN (WIN_H / 2)
 
 #define C_BG       0xFF1A1A1A
 #define C_TITLE    0xFF171717
@@ -528,8 +535,8 @@ static void layout_edits(void)
     cy += S(CTRL_H) + S(ROW_GAP);
     g.rcChk[11] = R(col + S(CARD_PAD), cy, cw - S(CARD_PAD) * 2, S(CTRL_H));
 
-    y += S(OPT_H) + S(10);
-    g.rcStatus = R(col, y, cw, S(18));
+    y += S(OPT_H) + S(STAT_GAP);
+    g.rcStatus = R(col, y, cw, S(STAT_H));
 
     if (g.edFolder) place(g.edFolder, &rf, S(8));
     if (g.edPrefix) place(g.edPrefix, &rp, S(8));
@@ -812,7 +819,7 @@ static void paint(HWND hwnd)
         draw_check(gr, &g.rcChk[i], *chk_ptr(i), chkl[i]);
 
     draw_text(gr, g.status, (float)g.rcStatus.left, (float)g.rcStatus.top,
-              (float)(g.rcStatus.right - g.rcStatus.left), (float)S(18),
+              (float)(g.rcStatus.right - g.rcStatus.left), (float)S(STAT_H),
               (float)S(12), 0, C_MUTED, StringAlignmentCenter);
 
     {
@@ -1434,6 +1441,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     memset(&g, 0, sizeof(g));
     g.inst = inst;
     settings_load(&g.s);
+    /* Previous first-run defaults were 70% of 720x812 / 720x768. Treat those
+       as unset so this build's 84% default is used until the user resizes. */
+    if (g.s.ui_w == (720 * 7) / 10 &&
+        (g.s.ui_h == (812 * 7) / 10 ||
+         g.s.ui_h == (768 * 7) / 10 ||
+         g.s.ui_h == (760 * 7) / 10)) {
+        g.s.ui_w = 0;
+        g.s.ui_h = 0;
+    }
     wcscpy(g.status, L"Ready");
     {
         POINT pt;

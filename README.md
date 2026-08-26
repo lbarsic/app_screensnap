@@ -24,7 +24,7 @@ Or grab it from the [Releases](https://github.com/lbarsic/app_screensnap/release
 4. Press the hotkey to save a snapshot.
 5. The title-bar **–** sends the app to the tray. **×** quits.
 
-The window opens about 30% smaller the first time. Drag the bottom-right corner (or any edge) to resize; that size is remembered.
+The window opens a bit smaller than the design size the first time. Drag the bottom-right corner (or any edge) to resize; that size is remembered.
 
 Settings are stored in `SnipCap.ini` next to the executable. Nothing is written to the registry.
 
