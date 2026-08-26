@@ -1,4 +1,4 @@
-"""Build assets/app.ico from a generated camera glyph.
+"""Build assets/app.ico from a generated crop-mark glyph.
 
 Windows Explorer ignores PNG-compressed icons under 256px inside a PE
 file, which is why a 256-only .ico shows up as the generic icon.
@@ -95,37 +95,47 @@ def write_ico(images: list[Image.Image], dest: Path) -> None:
     dest.write_bytes(b"".join((struct.pack("<HHH", 0, 1, count), entries, *blobs)))
 
 
-def draw_camera(size: int = 512) -> Image.Image:
-    """Blue rounded-square camera glyph used as the app icon."""
-    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    s = size
+LIGHT = (2, 156, 255, 255)
+DARK = (0, 98, 177, 255)
 
-    def r(v):
-        return int(round(v * s / 512))
 
+def _ring_mask(s: int) -> Image.Image:
+    """Thick rounded-square ring — same proportions as the PDF Password Remover C."""
+    mask = Image.new("L", (s, s), 0)
+    d = ImageDraw.Draw(mask)
+    r_out = int(round(s * 0.22))
+    thick = s // 4
+    r_in = max(4, int(round(s * 0.08)))
+    d.rounded_rectangle([0, 0, s - 1, s - 1], radius=r_out, fill=255)
     d.rounded_rectangle(
-        [r(16), r(16), r(496), r(496)],
-        radius=r(112),
-        fill=(37, 99, 235, 255),
+        [thick, thick, s - 1 - thick, s - 1 - thick], radius=r_in, fill=0
     )
+    return mask
 
-    # Camera body
-    d.rounded_rectangle([r(96), r(196), r(416), r(400)], radius=r(48), fill=(15, 23, 42, 255))
-    # Viewfinder bump
-    d.rounded_rectangle([r(300), r(156), r(372), r(210)], radius=r(18), fill=(15, 23, 42, 255))
-    # Lens ring
-    d.ellipse([r(186), r(228), r(326), r(368)], fill=(37, 99, 235, 255))
-    d.ellipse([r(214), r(256), r(298), r(340)], fill=(15, 23, 42, 255))
-    d.ellipse([r(236), r(278), r(276), r(318)], fill=(147, 197, 253, 255))
-    # Shutter dot
-    d.ellipse([r(132), r(228), r(164), r(260)], fill=(239, 68, 68, 255))
-    return im
+
+def _layer(size: int, color: tuple[int, int, int, int], ss: int = 4) -> Image.Image:
+    mask = _ring_mask(size * ss).resize((size, size), Image.Resampling.LANCZOS)
+    layer = Image.new("RGBA", (size, size), color)
+    layer.putalpha(mask)
+    return layer
+
+
+def draw_logo(size: int = 512) -> Image.Image:
+    """Capture-window mark in the PDF Password Remover icon language.
+
+    Same cyan face, dark right-hand extrusion, and rounded-square ring;
+    the ring stays closed so it reads as a screenshot frame instead of a C.
+    """
+    dx = max(1, int(round(size * 0.07)))
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.alpha_composite(_layer(size, DARK), (dx, 0))
+    canvas.alpha_composite(_layer(size, LIGHT), (0, 0))
+    return canvas
 
 
 def main() -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
-    src = draw_camera(512)
+    src = draw_logo(512)
     src.save(SOURCE)
     images = [src.resize((s, s), Image.Resampling.LANCZOS) for s in SIZES]
     write_ico(images, OUT)
