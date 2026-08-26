@@ -1,0 +1,15 @@
+# Build artifacts
+*.o
+*.res
+*.exe
+Snap_Capture.ini
+Snapshots/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
