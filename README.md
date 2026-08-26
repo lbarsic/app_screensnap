@@ -21,7 +21,8 @@ Or grab it from the [Releases](https://github.com/lbarsic/app_screensnap/release
 1. Copy `Snap_Capture.exe` anywhere (USB drive, desktop, folder).
 2. Double-click to run.
 3. Pick a **save folder**, the **filename text/number**, and a **hotkey** (default **F6**).
-4. Press the hotkey — or **Capture Now** — to save a snapshot.
+4. Press the hotkey to save a snapshot.
+5. **Minimize** sends the app to the tray. **Exit** quits.
 
 Settings are stored in `Snap_Capture.ini` next to the executable. Nothing is written to the registry.
 

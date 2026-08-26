@@ -9,8 +9,11 @@
 #endif
 
 #define WIN_W 720
-#define WIN_H 800
+#define WIN_H 768
 #define COL_W 640
+#define PAD_BOT 20
+#define BTN_H   50
+#define BTN_GAP 12
 
 #define C_BG       0xFF1A1A1A
 #define C_TITLE    0xFF171717
@@ -35,7 +38,7 @@
 
 enum {
     HIT_NONE = 0,
-    HIT_CLOSE, HIT_MIN, HIT_CAP, HIT_BROWSE, HIT_OPEN, HIT_HOTKEY,
+    HIT_CLOSE, HIT_MIN, HIT_EXIT, HIT_MINBTN, HIT_BROWSE, HIT_OPEN, HIT_HOTKEY,
     HIT_MODE0, HIT_MODE1, HIT_MODE2,
     HIT_FMT0, HIT_FMT1, HIT_FMT2,
     HIT_SEP0, HIT_SEP1, HIT_SEP2,
@@ -58,7 +61,7 @@ typedef struct App {
     int tray_added;
     wchar_t status[256];
     HWND edFolder, edPrefix, edDelay, edQual, edDigits, edNext;
-    RECT rcClose, rcMin, rcCap, rcBrowse, rcOpen, rcHotkey;
+    RECT rcClose, rcMin, rcExit, rcMinBtn, rcBrowse, rcOpen, rcHotkey;
     RECT rcMode[3], rcFmt[3], rcSep[3];
     RECT rcChk[12];
     RECT rcSpin[8];
@@ -165,18 +168,16 @@ static void apply_round_rgn(HWND hwnd)
 static void layout_edits(void)
 {
     RECT cr;
-    int col, cw, extra, top, y, cy;
+    int col, cw, top, y, cy;
     RECT rf, rp, rd, rq, rdig, rnext;
     GetClientRect(g.hwnd, &cr);
-    extra = cr.bottom - 40 - 720;
-    if (extra < 0) extra = 0;
-    top = 40 + extra / 2;
+    top = 40;
     col = (cr.right - COL_W) / 2;
     if (col < 16) col = 16;
     cw = COL_W;
 
-    /* Capture card starts at top+8+70+20 */
-    y = top + 8 + 70 + 20;
+    /* Capture card starts just under the title bar */
+    y = top + 16 + 20;
     cy = y + 14 + 48 + 34;
     rd = R(col + cw - 168, cy - 6, 52, 34);
     g.rcSpin[0] = rd;
@@ -235,8 +236,12 @@ static void layout_edits(void)
     g.rcChk[10] = R(col + 16,  cy, 170, 24);
     g.rcChk[11] = R(col + 176, cy, 170, 24);
 
-    y += 88 + 10;
-    g.rcCap = R(col, y, cw, 50);
+    y += 88 + 8 + 20 + 12;
+    {
+        int bw = (cw - BTN_GAP) / 2;
+        g.rcMinBtn = R(col, y, bw, BTN_H);
+        g.rcExit   = R(col + bw + BTN_GAP, y, bw, BTN_H);
+    }
 
     g.rcTitleBar = R(0, 0, cr.right, 40);
     g.rcMin = R(cr.right - 80, 6, 32, 28);
@@ -255,7 +260,8 @@ static int hit_test(int x, int y)
     int i;
     if (in_rect(&g.rcClose, x, y)) return HIT_CLOSE;
     if (in_rect(&g.rcMin, x, y)) return HIT_MIN;
-    if (in_rect(&g.rcCap, x, y)) return HIT_CAP;
+    if (in_rect(&g.rcExit, x, y)) return HIT_EXIT;
+    if (in_rect(&g.rcMinBtn, x, y)) return HIT_MINBTN;
     if (in_rect(&g.rcBrowse, x, y)) return HIT_BROWSE;
     if (in_rect(&g.rcOpen, x, y)) return HIT_OPEN;
     if (in_rect(&g.rcHotkey, x, y)) return HIT_HOTKEY;
@@ -337,7 +343,7 @@ static void paint(HWND hwnd)
     void *bits;
     RECT cr;
     GpGraphics *gr = NULL;
-    int col, cw, extra, top, y;
+    int col, cw, top, y;
     wchar_t hk[64], preview[MAX_PATH], delay_lab[] = L"Delay";
     int i, hover;
     RECT rf, rp, rdig, rnext, rq, rd;
@@ -378,9 +384,7 @@ static void paint(HWND hwnd)
         GdipDeleteBrush(b);
     }
 
-    extra = cr.bottom - 40 - 720;
-    if (extra < 0) extra = 0;
-    top = 40 + extra / 2;
+    top = 40;
     col = (cr.right - COL_W) / 2;
     if (col < 16) col = 16;
     cw = COL_W;
@@ -396,14 +400,8 @@ static void paint(HWND hwnd)
     draw_text(gr, L"×", (float)g.rcClose.left, (float)g.rcClose.top, 32, 28, 18, 0,
               hover == HIT_CLOSE ? C_TEXT : C_MUTED, StringAlignmentCenter);
 
-    /* header */
-    y = top + 8;
-    draw_text(gr, L"Snap Capture", (float)col, (float)y, (float)cw, 36, 26, 1, C_TEXT, StringAlignmentCenter);
-    draw_text(gr, L"Take snapshots with a hotkey. Portable — no install.",
-              (float)col, (float)y + 34, (float)cw, 22, 13, 0, C_MUTED, StringAlignmentCenter);
-
     /* CAPTURE */
-    y = top + 8 + 70;
+    y = top + 16;
     draw_text(gr, L"CAPTURE", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
     y += 20;
     fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 140, 12);
@@ -477,10 +475,10 @@ static void paint(HWND hwnd)
     for (i = 7; i < 12; i++)
         draw_check(gr, &g.rcChk[i], *chk_ptr(i), chkl[i]);
 
-    y += 88 + 10;
-    draw_btn(gr, &g.rcCap, g.busy ? L"Working…" : L"Capture Now",
-             g.busy ? C_GRAY : C_ACCENT, C_ACCENTH, hover == HIT_CAP && !g.busy, 10);
-    draw_text(gr, g.status, (float)col, (float)g.rcCap.bottom + 6, (float)cw, 22, 12, 0, C_MUTED, StringAlignmentCenter);
+    y += 88 + 8;
+    draw_text(gr, g.status, (float)col, (float)y, (float)cw, 20, 12, 0, C_MUTED, StringAlignmentCenter);
+    draw_btn(gr, &g.rcMinBtn, L"Minimize", C_GRAY, C_GRAYH, hover == HIT_MINBTN, 10);
+    draw_btn(gr, &g.rcExit, L"Exit", C_ACCENT, C_ACCENTH, hover == HIT_EXIT, 10);
 
     GdipDeleteGraphics(gr);
     BitBlt(hdc, 0, 0, cr.right, cr.bottom, mem, 0, 0, SRCCOPY);
@@ -494,7 +492,7 @@ static void register_hk(void)
 {
     UnregisterHotKey(g.hwnd, HOTKEY_ID);
     if (!g.s.use_hotkey) {
-        set_status(L"Hotkey off — use Capture Now");
+        set_status(L"Hotkey off — enable Use hotkey to capture");
         return;
     }
     if (RegisterHotKey(g.hwnd, HOTKEY_ID, g.s.hotkey_mod, g.s.hotkey_vk)) {
@@ -710,19 +708,14 @@ static void on_click(int hit)
     }
     switch (hit) {
     case HIT_CLOSE:
+    case HIT_EXIT:
         read_edits();
         settings_save(&g.s);
-        if (g.s.minimize_tray)
-            hide_main();
-        else
-            DestroyWindow(g.hwnd);
+        DestroyWindow(g.hwnd);
         break;
     case HIT_MIN:
-        if (g.s.minimize_tray) hide_main();
-        else ShowWindow(g.hwnd, SW_MINIMIZE);
-        break;
-    case HIT_CAP:
-        start_capture();
+    case HIT_MINBTN:
+        hide_main();
         break;
     case HIT_BROWSE:
         browse_folder();
@@ -850,8 +843,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g.hover = h;
             InvalidateRect(hwnd, NULL, FALSE);
         }
-        if (h == HIT_CAP || h == HIT_BROWSE || h == HIT_OPEN || h == HIT_HOTKEY ||
-            h == HIT_CLOSE || h == HIT_MIN)
+        if (h == HIT_EXIT || h == HIT_MINBTN || h == HIT_BROWSE || h == HIT_OPEN ||
+            h == HIT_HOTKEY || h == HIT_CLOSE || h == HIT_MIN)
             SetCursor(LoadCursor(NULL, IDC_HAND));
         else
             SetCursor(LoadCursor(NULL, IDC_ARROW));
@@ -950,10 +943,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_CLOSE:
         read_edits();
         settings_save(&g.s);
-        if (g.s.minimize_tray) {
-            hide_main();
-            return 0;
-        }
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
