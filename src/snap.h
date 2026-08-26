@@ -71,6 +71,10 @@ typedef struct Settings {
     int  play_sound;
     int  show_notify;
     int  show_crosshairs;
+
+    /* Client size in 96-DPI DIPs. 0 = first-run default (70% of design). */
+    int  ui_w;
+    int  ui_h;
 } Settings;
 
 void settings_defaults(Settings *s);

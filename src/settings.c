@@ -112,6 +112,8 @@ void settings_load(Settings *s)
     s->play_sound = ini_int(path, L"Sound", s->play_sound) ? 1 : 0;
     s->show_notify = ini_int(path, L"Notify", s->show_notify) ? 1 : 0;
     s->show_crosshairs = ini_int(path, L"Crosshairs", s->show_crosshairs) ? 1 : 0;
+    s->ui_w = ini_int(path, L"UiWidth", 0);
+    s->ui_h = ini_int(path, L"UiHeight", 0);
 }
 
 void settings_save(const Settings *s)
@@ -140,6 +142,10 @@ void settings_save(const Settings *s)
     ini_put_int(path, L"Sound", s->play_sound);
     ini_put_int(path, L"Notify", s->show_notify);
     ini_put_int(path, L"Crosshairs", s->show_crosshairs);
+    if (s->ui_w > 0)
+        ini_put_int(path, L"UiWidth", s->ui_w);
+    if (s->ui_h > 0)
+        ini_put_int(path, L"UiHeight", s->ui_h);
 }
 
 int ensure_dir(const wchar_t *path)

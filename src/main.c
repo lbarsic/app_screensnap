@@ -10,6 +10,10 @@
 
 #define WIN_W    720
 #define WIN_H    812
+#define UI_W_DEF ((WIN_W * 7) / 10)
+#define UI_H_DEF ((WIN_H * 7) / 10)
+#define UI_W_MIN (WIN_W / 2)
+#define UI_H_MIN (WIN_H / 2)
 #define COL_W    640
 #define TITLE_H  32
 #define PAD_TOP  14
@@ -81,6 +85,8 @@ typedef struct App {
     RECT rcSpin[8];
     RECT rcTitleBar, rcClient;
     int dpi;
+    int scale;
+    int font_px;
 } App;
 
 static App g;
@@ -95,8 +101,68 @@ static ULONG_PTR g_gdip;
 
 static int S(int v)
 {
+    int sc = g.scale > 0 ? g.scale : (g.dpi > 0 ? g.dpi : 96);
+    return MulDiv(v, sc, 96);
+}
+
+static int ui_w_dip(void)
+{
+    int w = g.s.ui_w > 0 ? g.s.ui_w : UI_W_DEF;
+    if (w < UI_W_MIN) w = UI_W_MIN;
+    if (w > WIN_W * 3) w = WIN_W * 3;
+    return w;
+}
+
+static int ui_h_dip(void)
+{
+    int h = g.s.ui_h > 0 ? g.s.ui_h : UI_H_DEF;
+    if (h < UI_H_MIN) h = UI_H_MIN;
+    if (h > WIN_H * 3) h = WIN_H * 3;
+    return h;
+}
+
+static int ui_px_w(void)
+{
+    return MulDiv(ui_w_dip(), g.dpi > 0 ? g.dpi : 96, 96);
+}
+
+static int ui_px_h(void)
+{
+    return MulDiv(ui_h_dip(), g.dpi > 0 ? g.dpi : 96, 96);
+}
+
+static void update_scale(HWND hwnd)
+{
+    RECT cr;
+    int sx, sy, ww, hh;
+    if (hwnd) {
+        GetClientRect(hwnd, &cr);
+        ww = cr.right;
+        hh = cr.bottom;
+    } else {
+        ww = ui_px_w();
+        hh = ui_px_h();
+    }
+    if (ww < 1) ww = 1;
+    if (hh < 1) hh = 1;
+    sx = MulDiv(ww, 96, WIN_W);
+    sy = MulDiv(hh, 96, WIN_H);
+    g.scale = sx < sy ? sx : sy;
+    if (g.scale < 1)
+        g.scale = 1;
+}
+
+static void remember_ui_size(HWND hwnd)
+{
+    RECT cr;
     int dpi = g.dpi > 0 ? g.dpi : 96;
-    return MulDiv(v, dpi, 96);
+    if (!hwnd) return;
+    GetClientRect(hwnd, &cr);
+    if (cr.right < 32 || cr.bottom < 32) return;
+    g.s.ui_w = MulDiv(cr.right, 96, dpi);
+    g.s.ui_h = MulDiv(cr.bottom, 96, dpi);
+    if (g.s.ui_w < UI_W_MIN) g.s.ui_w = UI_W_MIN;
+    if (g.s.ui_h < UI_H_MIN) g.s.ui_h = UI_H_MIN;
 }
 
 static int system_dpi(void)
@@ -225,10 +291,24 @@ static int *chk_ptr(int i)
 static void apply_round_rgn(HWND hwnd)
 {
     RECT rc;
-    HRGN rgn;
-    int rr = S(16);
+    HRGN round, bottom, rgn;
+    int rr, w, h;
     GetWindowRect(hwnd, &rc);
-    rgn = CreateRoundRectRgn(0, 0, rc.right - rc.left + 1, rc.bottom - rc.top + 1, rr, rr);
+    w = rc.right - rc.left;
+    h = rc.bottom - rc.top;
+    if (w < 8 || h < 8)
+        return;
+    rr = S(16);
+    if (rr < 8) rr = 8;
+    if (rr * 2 > w) rr = w / 2;
+    if (rr * 2 > h) rr = h / 2;
+    round = CreateRoundRectRgn(0, 0, w + 1, h + 1, rr, rr);
+    /* Square the bottom so the usual bottom-right resize corner is hittable. */
+    bottom = CreateRectRgn(0, h - rr, w + 1, h + 1);
+    rgn = CreateRectRgn(0, 0, 0, 0);
+    CombineRgn(rgn, round, bottom, RGN_OR);
+    DeleteObject(round);
+    DeleteObject(bottom);
     SetWindowRgn(hwnd, rgn, TRUE);
 }
 
@@ -236,6 +316,8 @@ static void recreate_font(void)
 {
     HFONT f;
     int px = S(13);
+    if (px < 8) px = 8;
+    g.font_px = px;
     f = CreateFontW(-px, 0, 0, 0, FW_NORMAL, 0, 0, 0,
                     DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     if (!f)
@@ -251,23 +333,35 @@ static void recreate_font(void)
     if (g.edNext)   SendMessageW(g.edNext,   WM_SETFONT, (WPARAM)f, TRUE);
 }
 
+static void maybe_recreate_font(void)
+{
+    int px = S(13);
+    if (px < 8) px = 8;
+    if (g.font && px == g.font_px)
+        return;
+    recreate_font();
+}
+
 static void apply_dpi(HWND hwnd, int dpi, const RECT *pos)
 {
     int x, y, w, h;
     if (dpi < 96)
         dpi = 96;
     g.dpi = dpi;
-    recreate_font();
-    w = S(WIN_W);
-    h = S(WIN_H);
     if (pos) {
         MONITORINFO mi;
         HMONITOR mon;
         x = pos->left;
         y = pos->top;
+        w = pos->right - pos->left;
+        h = pos->bottom - pos->top;
         mi.cbSize = sizeof(mi);
         mon = MonitorFromRect(pos, MONITOR_DEFAULTTONEAREST);
         if (GetMonitorInfo(mon, &mi)) {
+            if (w > mi.rcWork.right - mi.rcWork.left)
+                w = mi.rcWork.right - mi.rcWork.left;
+            if (h > mi.rcWork.bottom - mi.rcWork.top)
+                h = mi.rcWork.bottom - mi.rcWork.top;
             if (x + w > mi.rcWork.right) x = mi.rcWork.right - w;
             if (y + h > mi.rcWork.bottom) y = mi.rcWork.bottom - h;
             if (x < mi.rcWork.left) x = mi.rcWork.left;
@@ -275,8 +369,12 @@ static void apply_dpi(HWND hwnd, int dpi, const RECT *pos)
         }
         SetWindowPos(hwnd, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
     } else {
+        w = ui_px_w();
+        h = ui_px_h();
         SetWindowPos(hwnd, NULL, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
+    update_scale(hwnd);
+    maybe_recreate_font();
 }
 
 /* Recompute edit positions from current layout constants. */
@@ -385,6 +483,46 @@ static int hit_test(int x, int y)
     if (in_rect(&g.rcSpin[1], x, y)) return HIT_SDN;
     if (in_rect(&g.rcSpin[2], x, y)) return HIT_SUP;
     return HIT_NONE;
+}
+
+static LRESULT nc_hit(HWND hwnd, LPARAM lp)
+{
+    POINT pt;
+    RECT cr;
+    int grip, corner, left, right, top, bottom;
+
+    pt.x = GET_X_LPARAM(lp);
+    pt.y = GET_Y_LPARAM(lp);
+    ScreenToClient(hwnd, &pt);
+    GetClientRect(hwnd, &cr);
+
+    if (in_rect(&g.rcClose, pt.x, pt.y) || in_rect(&g.rcMin, pt.x, pt.y) ||
+        in_rect(&g.rcExit, pt.x, pt.y) || in_rect(&g.rcMinBtn, pt.x, pt.y))
+        return HTCLIENT;
+
+    grip = S(8);
+    if (grip < 8) grip = 8;
+    corner = S(18);
+    if (corner < 16) corner = 16;
+
+    left = pt.x < grip;
+    right = pt.x >= cr.right - grip;
+    top = pt.y < grip;
+    bottom = pt.y >= cr.bottom - grip;
+
+    if (pt.x >= cr.right - corner && pt.y >= cr.bottom - corner)
+        return HTBOTTOMRIGHT;
+    if (top && left) return HTTOPLEFT;
+    if (top && right) return HTTOPRIGHT;
+    if (bottom && left) return HTBOTTOMLEFT;
+    if (bottom && right) return HTBOTTOMRIGHT;
+    if (left) return HTLEFT;
+    if (right) return HTRIGHT;
+    if (top) return HTTOP;
+    if (bottom) return HTBOTTOM;
+    if (pt.y >= 0 && pt.y < S(TITLE_H))
+        return HTCAPTION;
+    return HTCLIENT;
 }
 
 static void draw_check(GpGraphics *gr, const RECT *r, int on, const wchar_t *label)
@@ -602,6 +740,19 @@ static void paint(HWND hwnd)
     draw_text(gr, g.status, (float)col, (float)(g.rcMinBtn.top - S(26)), (float)cw, (float)S(18), (float)S(12), 0, C_MUTED, StringAlignmentCenter);
     draw_btn(gr, &g.rcMinBtn, L"Minimize", C_GRAY, C_GRAYH, hover == HIT_MINBTN, 10);
     draw_btn(gr, &g.rcExit, L"Exit", C_ACCENT, C_ACCENTH, hover == HIT_EXIT, 10);
+
+    {
+        GpPen *pen = NULL;
+        float x = (float)cr.right - 3.0f, y = (float)cr.bottom - 3.0f;
+        int k, step = S(4);
+        if (step < 3) step = 3;
+        GdipCreatePen1(0xFF6B6B6B, 1.5f, UnitPixel, &pen);
+        for (k = 0; k < 3; k++) {
+            float o = (float)((k + 1) * step);
+            GdipDrawLine(gr, pen, x - o, y, x, y - o);
+        }
+        GdipDeletePen(pen);
+    }
 
     GdipDeleteGraphics(gr);
     BitBlt(hdc, 0, 0, cr.right, cr.bottom, mem, 0, 0, SRCCOPY);
@@ -945,6 +1096,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (d != g.dpi && d >= 96)
                 apply_dpi(hwnd, d, NULL);
         }
+        update_scale(hwnd);
+        maybe_recreate_font();
         apply_round_rgn(hwnd);
         layout_edits();
         add_tray();
@@ -954,8 +1107,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SIZE *sz = (SIZE *)lp;
         int dpi = (int)wp;
         if (dpi < 96) dpi = 96;
-        sz->cx = MulDiv(WIN_W, dpi, 96);
-        sz->cy = MulDiv(WIN_H, dpi, 96);
+        sz->cx = MulDiv(ui_w_dip(), dpi, 96);
+        sz->cy = MulDiv(ui_h_dip(), dpi, 96);
         return TRUE;
     }
     case WM_DPICHANGED: {
@@ -965,6 +1118,25 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         InvalidateRect(hwnd, NULL, FALSE);
         return 0;
     }
+    case WM_GETMINMAXINFO: {
+        MINMAXINFO *mmi = (MINMAXINFO *)lp;
+        int dpi = g.dpi > 0 ? g.dpi : 96;
+        MONITORINFO mi;
+        HMONITOR mon;
+        mmi->ptMinTrackSize.x = MulDiv(UI_W_MIN, dpi, 96);
+        mmi->ptMinTrackSize.y = MulDiv(UI_H_MIN, dpi, 96);
+        if (hwnd) {
+            mi.cbSize = sizeof(mi);
+            mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if (GetMonitorInfo(mon, &mi)) {
+                mmi->ptMaxTrackSize.x = mi.rcWork.right - mi.rcWork.left;
+                mmi->ptMaxTrackSize.y = mi.rcWork.bottom - mi.rcWork.top;
+            }
+        }
+        return 0;
+    }
+    case WM_NCHITTEST:
+        return nc_hit(hwnd, lp);
     case WM_NCCALCSIZE:
         return 0;
     case WM_ERASEBKGND:
@@ -973,8 +1145,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         paint(hwnd);
         return 0;
     case WM_SIZE:
+        update_scale(hwnd);
+        maybe_recreate_font();
         apply_round_rgn(hwnd);
         layout_edits();
+        return 0;
+    case WM_EXITSIZEMOVE:
+        remember_ui_size(hwnd);
+        settings_save(&g.s);
         return 0;
     case WM_MOUSEMOVE: {
         int h = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
@@ -1081,6 +1259,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_CLOSE:
         read_edits();
+        remember_ui_size(hwnd);
         settings_save(&g.s);
         DestroyWindow(hwnd);
         return 0;
@@ -1089,6 +1268,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         UnregisterHotKey(hwnd, HOTKEY_ID);
         del_tray();
         read_edits();
+        remember_ui_size(hwnd);
         settings_save(&g.s);
         PostQuitMessage(0);
         return 0;
@@ -1177,6 +1357,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
         g.dpi = monitor_dpi(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST));
         if (g.dpi < 96) g.dpi = 96;
     }
+    update_scale(NULL);
     recreate_font();
     g.editBrush = CreateSolidBrush(RGB(51, 51, 51));
     g.iconBig = LoadIconW(inst, MAKEINTRESOURCEW(1));
@@ -1193,12 +1374,30 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     RegisterClassW(&wc);
 
-    sx = GetSystemMetrics(SM_CXSCREEN);
-    sy = GetSystemMetrics(SM_CYSCREEN);
-    hwnd = CreateWindowExW(WS_EX_APPWINDOW, APP_WCLASS, APP_TITLE,
-                           WS_POPUP | WS_CLIPCHILDREN | WS_MINIMIZEBOX,
-                           (sx - S(WIN_W)) / 2, (sy - S(WIN_H)) / 2, S(WIN_W), S(WIN_H),
-                           NULL, NULL, inst, NULL);
+    {
+        POINT pt;
+        MONITORINFO mi;
+        int ww = ui_px_w(), hh = ui_px_h(), x, y;
+        GetCursorPos(&pt);
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+            sx = mi.rcWork.right - mi.rcWork.left;
+            sy = mi.rcWork.bottom - mi.rcWork.top;
+            if (ww > sx) ww = sx;
+            if (hh > sy) hh = sy;
+            x = mi.rcWork.left + (sx - ww) / 2;
+            y = mi.rcWork.top + (sy - hh) / 2;
+        } else {
+            sx = GetSystemMetrics(SM_CXSCREEN);
+            sy = GetSystemMetrics(SM_CYSCREEN);
+            x = (sx - ww) / 2;
+            y = (sy - hh) / 2;
+        }
+        hwnd = CreateWindowExW(WS_EX_APPWINDOW, APP_WCLASS, APP_TITLE,
+                               WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN | WS_MINIMIZEBOX,
+                               x, y, ww, hh,
+                               NULL, NULL, inst, NULL);
+    }
     if (!hwnd) return 1;
 
     g.edFolder = make_edit(hwnd, IDC_FOLDER, 0);
