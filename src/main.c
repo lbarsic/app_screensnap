@@ -8,12 +8,26 @@
 #endif
 #endif
 
-#define WIN_W 720
-#define WIN_H 752
-#define COL_W 640
-#define PAD_BOT 20
-#define BTN_H   50
-#define BTN_GAP 12
+#define WIN_W    720
+#define WIN_H    812
+#define COL_W    640
+#define TITLE_H  32
+#define PAD_TOP  14
+#define PAD_BOT  18
+#define CARD_PAD 16
+#define ROW_GAP  8
+#define CTRL_H   32
+#define LAB_H    14
+#define SEC_H    16
+#define SEC_GAP  6
+#define CARD_GAP 12
+#define INNER    8
+#define BTN_H    44
+#define BTN_GAP  10
+#define CAP_H    (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
+#define SAVE_H   (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
+#define FILE_H   (CARD_PAD + LAB_H + 4 + CTRL_H + ROW_GAP + CTRL_H + ROW_GAP + 18 + CARD_PAD)
+#define OPT_H    (CARD_PAD + CTRL_H + ROW_GAP + CTRL_H + CARD_PAD)
 
 #define C_BG       0xFF1A1A1A
 #define C_TITLE    0xFF171717
@@ -162,87 +176,87 @@ static void apply_round_rgn(HWND hwnd)
 /* Recompute edit positions from current layout constants. */
 static void layout_edits(void)
 {
-    RECT cr;
-    int col, cw, top, y, cy;
-    RECT rf, rp, rd, rdig, rnext;
+    RECT cr, rf, rp, rd, rdig, rnext;
+    int col, cw, y, cy, bw, right, i;
     GetClientRect(g.hwnd, &cr);
-    top = 40;
     col = (cr.right - COL_W) / 2;
     if (col < 16) col = 16;
     cw = COL_W;
+    right = col + cw - CARD_PAD;
 
-    /* Capture card starts just under the title bar */
-    y = top + 16 + 20;
-    {
-        int bw = (cw - 32 - 16) / 3;
-        int my = y + 14;
-        g.rcMode[0] = R(col + 16, my, bw, 36);
-        g.rcMode[1] = R(col + 16 + bw + 8, my, bw, 36);
-        g.rcMode[2] = R(col + 16 + (bw + 8) * 2, my, bw, 36);
-    }
-    cy = y + 14 + 48;
-    g.rcChk[0] = R(col + 16, cy, 150, 24);
-    g.rcChk[1] = R(col + 180, cy, 270, 24);
-    cy = y + 14 + 48 + 34;
-    g.rcHotkey = R(col + 80, cy - 6, 140, 34);
-    rd = R(col + cw - 168, cy - 6, 52, 34);
-    g.rcSpin[0] = rd;
-    g.rcSpin[1] = R(col + cw - 112, cy - 6, 28, 16);
-    g.rcSpin[2] = R(col + cw - 112, cy + 12, 28, 16);
+    g.rcTitleBar = R(0, 0, cr.right, TITLE_H);
+    g.rcClose = R(cr.right - 46, 0, 46, TITLE_H);
+    g.rcMin = R(cr.right - 92, 0, 46, TITLE_H);
 
-    y += 124 + 10 + 20;
-    cy = y + 14;
-    rf = R(col + 16, cy, cw - 32 - 84 - 8 - 84 - 8, 36);
-    g.rcBrowse = R(col + cw - 16 - 84 - 8 - 84, cy, 84, 36);
-    g.rcOpen   = R(col + cw - 16 - 84, cy, 84, 36);
-    cy += 48;
-    g.rcFmt[0] = R(col + 16, cy, 88, 28);
-    g.rcFmt[1] = R(col + 108, cy, 88, 28);
-    g.rcFmt[2] = R(col + 200, cy, 88, 28);
-    cy += 40;
-    g.rcChk[2] = R(col + 16, cy, 140, 24);
-    g.rcChk[3] = R(col + 170, cy, 200, 24);
+    y = TITLE_H + PAD_TOP + SEC_H + SEC_GAP; /* capture card */
 
-    y += 132 + 10 + 20;
-    cy = y + 26;
-    rp = R(col + 16, cy, 220, 36);
-    g.rcChk[4] = R(col + 248, cy + 6, 96, 24);
-    rdig = R(col + 360, cy, 52, 36);
-    rnext = R(col + 500, cy, 88, 36);
+    bw = (cw - CARD_PAD * 2 - INNER * 2) / 3;
+    cy = y + CARD_PAD;
+    g.rcMode[0] = R(col + CARD_PAD, cy, bw, CTRL_H);
+    g.rcMode[1] = R(col + CARD_PAD + bw + INNER, cy, bw, CTRL_H);
+    g.rcMode[2] = R(col + CARD_PAD + (bw + INNER) * 2, cy, bw, CTRL_H);
+
+    cy += CTRL_H + ROW_GAP;
+    g.rcChk[0] = R(col + CARD_PAD, cy, 168, CTRL_H);
+    g.rcChk[1] = R(col + CARD_PAD + 180, cy, 280, CTRL_H);
+
+    cy += CTRL_H + ROW_GAP;
+    g.rcHotkey = R(col + CARD_PAD + 56, cy, 148, CTRL_H);
+    g.rcSpin[2] = R(right - 28, cy, 28, CTRL_H);          /* + */
+    g.rcSpin[0] = R(right - 28 - 4 - 48, cy, 48, CTRL_H); /* delay */
+    g.rcSpin[1] = R(right - 28 - 4 - 48 - 4 - 28, cy, 28, CTRL_H); /* − */
+    rd = g.rcSpin[0];
+
+    y += CAP_H + CARD_GAP + SEC_H + SEC_GAP; /* save card */
+    cy = y + CARD_PAD;
+    g.rcOpen   = R(right - 80, cy, 80, CTRL_H);
+    g.rcBrowse = R(right - 80 - INNER - 84, cy, 84, CTRL_H);
+    rf = R(col + CARD_PAD, cy, g.rcBrowse.left - INNER - (col + CARD_PAD), CTRL_H);
+
+    cy += CTRL_H + ROW_GAP;
+    bw = 80;
+    g.rcFmt[0] = R(col + CARD_PAD, cy, bw, CTRL_H);
+    g.rcFmt[1] = R(col + CARD_PAD + bw + INNER, cy, bw, CTRL_H);
+    g.rcFmt[2] = R(col + CARD_PAD + (bw + INNER) * 2, cy, bw, CTRL_H);
+
+    cy += CTRL_H + ROW_GAP;
+    g.rcChk[2] = R(col + CARD_PAD, cy, 140, CTRL_H);
+    g.rcChk[3] = R(col + CARD_PAD + 156, cy, 200, CTRL_H);
+
+    y += SAVE_H + CARD_GAP + SEC_H + SEC_GAP; /* file card */
+    cy = y + CARD_PAD + LAB_H + 4;
+    rnext = R(right - 80, cy, 80, CTRL_H);
+    rdig  = R(rnext.left - 12 - 56, cy, 56, CTRL_H);
+    g.rcChk[4] = R(rdig.left - 12 - 92, cy, 92, CTRL_H);
+    rp = R(col + CARD_PAD, cy, g.rcChk[4].left - 12 - (col + CARD_PAD), CTRL_H);
     g.rcSpin[6] = rdig;
     g.rcSpin[7] = rnext;
-    cy += 46;
-    g.rcChk[5] = R(col + 16, cy, 80, 24);
-    g.rcChk[6] = R(col + 110, cy, 80, 24);
-    g.rcSep[0] = R(col + 444, cy - 4, 46, 28);
-    g.rcSep[1] = R(col + 496, cy - 4, 68, 28);
-    g.rcSep[2] = R(col + 570, cy - 4, 46, 28);
 
-    y += 128 + 10 + 20;
-    cy = y + 14;
-    g.rcChk[7]  = R(col + 16,  cy, 150, 24);
-    g.rcChk[8]  = R(col + 176, cy, 170, 24);
-    g.rcChk[9]  = R(col + 356, cy, 130, 24);
-    cy += 32;
-    g.rcChk[10] = R(col + 16,  cy, 170, 24);
-    g.rcChk[11] = R(col + 196, cy, cw - 16 - 196, 24);
+    cy += CTRL_H + ROW_GAP;
+    g.rcChk[5] = R(col + CARD_PAD, cy, 80, CTRL_H);
+    g.rcChk[6] = R(col + CARD_PAD + 88, cy, 80, CTRL_H);
+    for (i = 0; i < 3; i++)
+        g.rcSep[i] = R(right - 56 * (3 - i) - 6 * (2 - i), cy, 56, CTRL_H);
 
-    y += 88 + 8 + 20 + 12;
-    {
-        int bw = (cw - BTN_GAP) / 2;
-        g.rcMinBtn = R(col, y, bw, BTN_H);
-        g.rcExit   = R(col + bw + BTN_GAP, y, bw, BTN_H);
-    }
+    y += FILE_H + CARD_GAP + SEC_H + SEC_GAP; /* options card */
+    cy = y + CARD_PAD;
+    g.rcChk[7]  = R(col + CARD_PAD, cy, 196, CTRL_H);
+    g.rcChk[8]  = R(col + CARD_PAD + 208, cy, 176, CTRL_H);
+    g.rcChk[9]  = R(col + CARD_PAD + 396, cy, 140, CTRL_H);
+    cy += CTRL_H + ROW_GAP;
+    g.rcChk[10] = R(col + CARD_PAD, cy, 196, CTRL_H);
+    g.rcChk[11] = R(col + CARD_PAD + 208, cy, cw - CARD_PAD * 2 - 208, CTRL_H);
 
-    g.rcTitleBar = R(0, 0, cr.right, 40);
-    g.rcMin = R(cr.right - 80, 6, 32, 28);
-    g.rcClose = R(cr.right - 42, 6, 32, 28);
+    y += OPT_H + 10 + 18 + 8;
+    bw = (cw - BTN_GAP) / 2;
+    g.rcMinBtn = R(col, y, bw, BTN_H);
+    g.rcExit   = R(col + bw + BTN_GAP, y, bw, BTN_H);
 
     if (g.edFolder) place(g.edFolder, &rf, 8);
     if (g.edPrefix) place(g.edPrefix, &rp, 8);
-    if (g.edDelay)  place(g.edDelay,  &rd, 6);
-    if (g.edDigits) place(g.edDigits, &rdig, 6);
-    if (g.edNext)   place(g.edNext,   &rnext, 6);
+    if (g.edDelay)  place(g.edDelay,  &rd, 4);
+    if (g.edDigits) place(g.edDigits, &rdig, 4);
+    if (g.edNext)   place(g.edNext,   &rnext, 4);
 }
 
 static int hit_test(int x, int y)
@@ -262,14 +276,15 @@ static int hit_test(int x, int y)
     }
     for (i = 0; i < 12; i++)
         if (in_rect(&g.rcChk[i], x, y)) return HIT_C0 + i;
-    if (in_rect(&g.rcSpin[2], x, y)) return HIT_SDN;
-    if (in_rect(&g.rcSpin[1], x, y)) return HIT_SUP;
+    if (in_rect(&g.rcSpin[1], x, y)) return HIT_SDN;
+    if (in_rect(&g.rcSpin[2], x, y)) return HIT_SUP;
     return HIT_NONE;
 }
 
 static void draw_check(GpGraphics *gr, const RECT *r, int on, const wchar_t *label)
 {
-    float x = (float)r->left, y = (float)r->top + 2;
+    float x = (float)r->left;
+    float y = (float)r->top + ((r->bottom - r->top) - 18) / 2.0f;
     fill_round_rect(gr, on ? C_ACCENT : C_ENTRY, x, y, 18, 18, 5);
     if (on) {
         GpPen *pen = NULL;
@@ -331,10 +346,10 @@ static void paint(HWND hwnd)
     void *bits;
     RECT cr;
     GpGraphics *gr = NULL;
-    int col, cw, top, y;
+    int col, cw, y;
     wchar_t hk[64], preview[MAX_PATH], delay_lab[] = L"Delay";
     int i, hover;
-    RECT rf, rp, rdig, rnext, rd;
+    RECT rdig, rnext, rd, rtmp;
     const wchar_t *modes[3] = { L"Full screen", L"Active window", L"Rectangle" };
     const wchar_t *fmts[3] = { L"PNG", L"JPEG", L"BMP" };
     const wchar_t *seps[3] = { L"_", L"space", L"-" };
@@ -368,31 +383,39 @@ static void paint(HWND hwnd)
         GdipFillRectangle(gr, b, 0, 0, (float)cr.right, (float)cr.bottom);
         GdipDeleteBrush(b);
         GdipCreateSolidFill(C_TITLE, &b);
-        GdipFillRectangle(gr, b, 0, 0, (float)cr.right, 40);
+        GdipFillRectangle(gr, b, 0, 0, (float)cr.right, (float)TITLE_H);
+        GdipDeleteBrush(b);
+        GdipCreateSolidFill(C_DIMLINE, &b);
+        GdipFillRectangle(gr, b, 0, (float)(TITLE_H - 1), (float)cr.right, 1);
         GdipDeleteBrush(b);
     }
 
-    top = 40;
     col = (cr.right - COL_W) / 2;
     if (col < 16) col = 16;
     cw = COL_W;
-
-    /* title */
-    draw_text(gr, APP_TITLE, 16, 0, 300, 40, 14, 1, C_TEXT, StringAlignmentNear);
     hover = g.hover;
-    fill_round_rect(gr, hover == HIT_MIN ? C_GRAYH : C_TITLE,
-                    (float)g.rcMin.left, (float)g.rcMin.top, 32, 28, 6);
-    draw_text(gr, L"–", (float)g.rcMin.left, (float)g.rcMin.top, 32, 28, 18, 0, C_MUTED, StringAlignmentCenter);
-    fill_round_rect(gr, hover == HIT_CLOSE ? C_RED : C_TITLE,
-                    (float)g.rcClose.left, (float)g.rcClose.top, 32, 28, 6);
-    draw_text(gr, L"×", (float)g.rcClose.left, (float)g.rcClose.top, 32, 28, 18, 0,
+
+    draw_text(gr, APP_TITLE, 16, 0, 280, (float)TITLE_H, 13, 1, C_TEXT, StringAlignmentNear);
+    {
+        GpBrush *b = NULL;
+        ARGB mc = hover == HIT_MIN ? C_GRAYH : C_TITLE;
+        ARGB cc = hover == HIT_CLOSE ? C_RED : C_TITLE;
+        GdipCreateSolidFill(mc, &b);
+        GdipFillRectangle(gr, b, (float)g.rcMin.left, 0, 46, (float)TITLE_H);
+        GdipDeleteBrush(b);
+        GdipCreateSolidFill(cc, &b);
+        GdipFillRectangle(gr, b, (float)g.rcClose.left, 0, 46, (float)TITLE_H);
+        GdipDeleteBrush(b);
+    }
+    draw_text(gr, L"–", (float)g.rcMin.left, 0, 46, (float)TITLE_H, 16, 0, C_MUTED, StringAlignmentCenter);
+    draw_text(gr, L"×", (float)g.rcClose.left, 0, 46, (float)TITLE_H, 16, 0,
               hover == HIT_CLOSE ? C_TEXT : C_MUTED, StringAlignmentCenter);
 
     /* CAPTURE */
-    y = top + 16;
-    draw_text(gr, L"CAPTURE", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
-    y += 20;
-    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 124, 12);
+    y = TITLE_H + PAD_TOP;
+    draw_text(gr, L"CAPTURE", (float)col, (float)y, (float)cw, (float)SEC_H, 11, 1, C_MUTED, StringAlignmentNear);
+    y += SEC_H + SEC_GAP;
+    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)CAP_H, 12);
     for (i = 0; i < 3; i++)
         draw_radio(gr, &g.rcMode[i], g.s.mode == i, modes[i], hover == HIT_MODE0 + i);
     draw_check(gr, &g.rcChk[0], g.s.include_cursor, chkl[0]);
@@ -400,23 +423,23 @@ static void paint(HWND hwnd)
     format_hotkey(g.s.hotkey_mod, g.s.hotkey_vk, hk, 64);
     if (g.capturing_hotkey)
         wcscpy(hk, L"Press a key…");
-    draw_text(gr, L"Hotkey", (float)(g.rcHotkey.left - 64), (float)g.rcHotkey.top,
-              60, 34, 12, 0, C_MUTED, StringAlignmentFar);
+    draw_text(gr, L"Hotkey", (float)(g.rcHotkey.left - 56), (float)g.rcHotkey.top,
+              52, (float)CTRL_H, 12, 0, C_MUTED, StringAlignmentFar);
     draw_btn(gr, &g.rcHotkey, hk, C_GRAY, C_GRAYH, hover == HIT_HOTKEY, 8);
     rd = g.rcSpin[0];
-    draw_text(gr, delay_lab, (float)(rd.left - 58), (float)rd.top, 54, 34, 12, 0, C_MUTED, StringAlignmentFar);
+    draw_text(gr, delay_lab, (float)(g.rcSpin[1].left - 52), (float)rd.top, 48, (float)CTRL_H, 12, 0, C_MUTED, StringAlignmentFar);
+    draw_spin_btn(gr, &g.rcSpin[1], L"−", hover == HIT_SDN);
     draw_entry_bg(gr, &rd);
-    draw_spin_btn(gr, &g.rcSpin[1], L"+", hover == HIT_SUP);
-    draw_spin_btn(gr, &g.rcSpin[2], L"−", hover == HIT_SDN);
-    draw_text(gr, L"sec", (float)g.rcSpin[1].right + 6, (float)rd.top, 30, 34, 12, 0, C_MUTED, StringAlignmentNear);
+    draw_spin_btn(gr, &g.rcSpin[2], L"+", hover == HIT_SUP);
 
     /* SAVE TO */
-    y += 124 + 10;
-    draw_text(gr, L"SAVE TO", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
-    y += 20;
-    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 132, 12);
-    rf = R(col + 16, y + 14, cw - 32 - 84 - 8 - 84 - 8, 36);
-    draw_entry_bg(gr, &rf);
+    y += CAP_H + CARD_GAP;
+    draw_text(gr, L"SAVE TO", (float)col, (float)y, (float)cw, (float)SEC_H, 11, 1, C_MUTED, StringAlignmentNear);
+    y += SEC_H + SEC_GAP;
+    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)SAVE_H, 12);
+    rtmp = R(col + CARD_PAD, g.rcBrowse.top,
+             g.rcBrowse.left - INNER - (col + CARD_PAD), CTRL_H);
+    draw_entry_bg(gr, &rtmp);
     draw_btn(gr, &g.rcBrowse, L"Browse…", C_GRAY, C_GRAYH, hover == HIT_BROWSE, 8);
     draw_btn(gr, &g.rcOpen, L"Open", C_GRAY, C_GRAYH, hover == HIT_OPEN, 8);
     for (i = 0; i < 3; i++)
@@ -425,44 +448,49 @@ static void paint(HWND hwnd)
     draw_check(gr, &g.rcChk[3], g.s.copy_clipboard, chkl[3]);
 
     /* FILE NAME */
-    y += 132 + 10;
-    draw_text(gr, L"FILE NAME", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
-    y += 20;
-    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 128, 12);
-    rp = R(col + 16, y + 26, 220, 36);
-    draw_entry_bg(gr, &rp);
-    draw_check(gr, &g.rcChk[4], g.s.use_number, chkl[4]);
+    y += SAVE_H + CARD_GAP;
+    draw_text(gr, L"FILE NAME", (float)col, (float)y, (float)cw, (float)SEC_H, 11, 1, C_MUTED, StringAlignmentNear);
+    y += SEC_H + SEC_GAP;
+    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)FILE_H, 12);
     rdig = g.rcSpin[6];
     rnext = g.rcSpin[7];
-    draw_text(gr, L"Digits", (float)rdig.left, (float)(rdig.top - 14), (float)(rdig.right - rdig.left), 14, 10, 0, C_MUTED, StringAlignmentCenter);
+    draw_text(gr, L"Text", (float)(col + CARD_PAD), (float)(rdig.top - LAB_H - 2),
+              80, (float)LAB_H, 11, 0, C_MUTED, StringAlignmentNear);
+    rtmp = R(col + CARD_PAD, rdig.top, g.rcChk[4].left - 12 - (col + CARD_PAD), CTRL_H);
+    draw_entry_bg(gr, &rtmp);
+    draw_check(gr, &g.rcChk[4], g.s.use_number, chkl[4]);
+    draw_text(gr, L"Digits", (float)rdig.left, (float)(rdig.top - LAB_H - 2),
+              (float)(rdig.right - rdig.left), (float)LAB_H, 11, 0, C_MUTED, StringAlignmentCenter);
     draw_entry_bg(gr, &rdig);
-    draw_text(gr, L"Start From", (float)rnext.left, (float)(rnext.top - 14), (float)(rnext.right - rnext.left), 14, 10, 0, C_MUTED, StringAlignmentCenter);
+    draw_text(gr, L"Start From", (float)rnext.left, (float)(rnext.top - LAB_H - 2),
+              (float)(rnext.right - rnext.left), (float)LAB_H, 11, 0, C_MUTED, StringAlignmentCenter);
     draw_entry_bg(gr, &rnext);
     draw_check(gr, &g.rcChk[5], g.s.use_date, chkl[5]);
     draw_check(gr, &g.rcChk[6], g.s.use_time, chkl[6]);
-    draw_text(gr, L"Separator", (float)rdig.left, (float)g.rcSep[0].top,
-              80, 28, 12, 0, C_MUTED, StringAlignmentNear);
+    draw_text(gr, L"Separator", (float)(g.rcSep[0].left - 78), (float)g.rcSep[0].top,
+              74, (float)CTRL_H, 12, 0, C_MUTED, StringAlignmentFar);
     for (i = 0; i < 3; i++)
         draw_btn(gr, &g.rcSep[i], seps[i],
                  g.s.sep == i ? C_ACCENT : C_GRAY, g.s.sep == i ? C_ACCENTH : C_GRAYH,
                  hover == HIT_SEP0 + i, 8);
     {
         Settings tmp = g.s;
-        int num = tmp.next_number;
-        build_filename(&tmp, num, preview, MAX_PATH);
-        draw_text(gr, preview, (float)col + 16, (float)y + 96, (float)cw - 32, 22, 12, 0, C_MUTED, StringAlignmentNear);
+        wchar_t line[MAX_PATH + 16];
+        build_filename(&tmp, tmp.next_number, preview, MAX_PATH);
+        wsprintfW(line, L"Preview  %s", preview);
+        draw_text(gr, line, (float)(col + CARD_PAD), (float)(g.rcChk[5].bottom + 4),
+                  (float)(cw - CARD_PAD * 2), 16, 12, 0, C_MUTED, StringAlignmentNear);
     }
 
     /* OPTIONS */
-    y += 128 + 10;
-    draw_text(gr, L"OPTIONS", (float)col, (float)y, (float)cw, 18, 11, 1, C_MUTED, StringAlignmentNear);
-    y += 20;
-    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, 88, 12);
+    y += FILE_H + CARD_GAP;
+    draw_text(gr, L"OPTIONS", (float)col, (float)y, (float)cw, (float)SEC_H, 11, 1, C_MUTED, StringAlignmentNear);
+    y += SEC_H + SEC_GAP;
+    fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)OPT_H, 12);
     for (i = 7; i < 12; i++)
         draw_check(gr, &g.rcChk[i], *chk_ptr(i), chkl[i]);
 
-    y += 88 + 8;
-    draw_text(gr, g.status, (float)col, (float)y, (float)cw, 20, 12, 0, C_MUTED, StringAlignmentCenter);
+    draw_text(gr, g.status, (float)col, (float)(g.rcMinBtn.top - 26), (float)cw, 18, 12, 0, C_MUTED, StringAlignmentCenter);
     draw_btn(gr, &g.rcMinBtn, L"Minimize", C_GRAY, C_GRAYH, hover == HIT_MINBTN, 10);
     draw_btn(gr, &g.rcExit, L"Exit", C_ACCENT, C_ACCENTH, hover == HIT_EXIT, 10);
 
@@ -686,7 +714,8 @@ static void start_capture(void)
 static HWND make_edit(HWND parent, int id, int num)
 {
     HWND h = CreateWindowExW(0, L"EDIT", L"",
-                             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP | (num ? ES_NUMBER : 0),
+                             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP |
+                             (num ? (ES_NUMBER | ES_CENTER) : 0),
                              0, 0, 10, 10, parent, (HMENU)(INT_PTR)id, g.inst, NULL);
     SendMessageW(h, WM_SETFONT, (WPARAM)g.font, TRUE);
     return h;
@@ -846,7 +875,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_LBUTTONDOWN: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         int h = hit_test(x, y);
-        if (h == HIT_NONE && y < 40) {
+        if (h == HIT_NONE && y < TITLE_H) {
             ReleaseCapture();
             SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
             return 0;
@@ -1049,6 +1078,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     g.edNext   = make_edit(hwnd, IDC_NEXT, 1);
     SetWindowTextW(g.edFolder, g.s.folder);
     SetWindowTextW(g.edPrefix, g.s.prefix);
+#ifndef EM_SETCUEBANNER
+#define EM_SETCUEBANNER 0x1501
+#endif
+    SendMessageW(g.edPrefix, EM_SETCUEBANNER, TRUE, (LPARAM)L"Prefix");
     sync_numbers_out();
     layout_edits();
 
