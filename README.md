@@ -1,5 +1,3 @@
-# SnipCap
+Portable Windows app (XP through Windows 11) that takes screen snapshots with a designated hotkey.
 
-A portable Windows app that takes screen snapshots with a hotkey.
-
-Capture the full screen, the active window, or a dragged rectangle. Save to a file, copy to the clipboard, or both. One `.exe`, no install, Windows XP through 11.
+Download [SnipCap.exe](https://github.com/lbarsic/snipcap/releases/latest/download/SnipCap.exe). Double-click to run. No install.
