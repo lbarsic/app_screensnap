@@ -55,7 +55,6 @@ typedef struct Settings {
 
     wchar_t folder[MAX_PATH];
     int  format;
-    int  jpeg_quality;
     int  save_file;
     int  copy_clipboard;
 
@@ -92,7 +91,7 @@ int  capture_rect(const RECT *r, int include_cursor, HBITMAP *out);
 int  capture_virtual_screen(int include_cursor, HBITMAP *out);
 int  capture_window(HWND hwnd, int include_cursor, HBITMAP *out);
 HWND top_visible_window(HWND exclude);
-int  save_bitmap(HBITMAP hbmp, const wchar_t *path, int format, int jpeg_quality);
+int  save_bitmap(HBITMAP hbmp, const wchar_t *path, int format);
 int  copy_clipboard(HWND owner, HBITMAP hbmp);
 void play_capture_sound(void);
 

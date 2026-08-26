@@ -246,12 +246,12 @@ HWND top_visible_window(HWND exclude)
     return GetDesktopWindow();
 }
 
-int save_bitmap(HBITMAP hbmp, const wchar_t *path, int format, int jpeg_quality)
+int save_bitmap(HBITMAP hbmp, const wchar_t *path, int format)
 {
     GpBitmap *bm = NULL;
     const CLSID *clsid = &EncoderPng;
     GpEncoderParameters params;
-    ULONG quality;
+    ULONG quality = 90; /* GDI+ "high" — typical Windows screenshot quality */
     GpStatus st;
 
     if (GdipCreateBitmapFromHBITMAP(hbmp, NULL, &bm) != GpOk || !bm)
@@ -261,7 +261,6 @@ int save_bitmap(HBITMAP hbmp, const wchar_t *path, int format, int jpeg_quality)
     else if (format == FMT_BMP) clsid = &EncoderBmp;
 
     if (format == FMT_JPEG) {
-        quality = (ULONG)jpeg_quality;
         params.Count = 1;
         params.Parameter[0].Guid = EncoderQuality;
         params.Parameter[0].NumberOfValues = 1;

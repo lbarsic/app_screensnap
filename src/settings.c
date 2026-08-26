@@ -25,7 +25,6 @@ void settings_defaults(Settings *s)
     s->hotkey_vk = VK_F6;
     s->hotkey_mod = 0;
     s->format = FMT_PNG;
-    s->jpeg_quality = 90;
     s->save_file = 1;
     s->copy_clipboard = 0;
     wcscpy(s->prefix, L"Snap");
@@ -84,9 +83,6 @@ void settings_load(Settings *s)
 
     s->format = ini_int(path, L"Format", s->format);
     if (s->format < 0 || s->format > 2) s->format = FMT_PNG;
-    s->jpeg_quality = ini_int(path, L"JpegQuality", s->jpeg_quality);
-    if (s->jpeg_quality < 1) s->jpeg_quality = 1;
-    if (s->jpeg_quality > 100) s->jpeg_quality = 100;
     s->save_file = ini_int(path, L"SaveFile", s->save_file) ? 1 : 0;
     s->copy_clipboard = ini_int(path, L"Clipboard", s->copy_clipboard) ? 1 : 0;
     if (!s->save_file && !s->copy_clipboard)
@@ -126,7 +122,6 @@ void settings_save(const Settings *s)
     ini_put_int(path, L"HotkeyMod", (int)s->hotkey_mod);
     WritePrivateProfileStringW(L"Snap", L"Folder", s->folder, path);
     ini_put_int(path, L"Format", s->format);
-    ini_put_int(path, L"JpegQuality", s->jpeg_quality);
     ini_put_int(path, L"SaveFile", s->save_file);
     ini_put_int(path, L"Clipboard", s->copy_clipboard);
     WritePrivateProfileStringW(L"Snap", L"Prefix", s->prefix, path);

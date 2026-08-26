@@ -32,7 +32,6 @@
 #define IDC_FOLDER  100
 #define IDC_PREFIX  101
 #define IDC_DELAY   102
-#define IDC_QUAL    103
 #define IDC_DIGITS  104
 #define IDC_NEXT    105
 
@@ -44,7 +43,7 @@ enum {
     HIT_SEP0, HIT_SEP1, HIT_SEP2,
     HIT_C0, HIT_C1, HIT_C2, HIT_C3, HIT_C4, HIT_C5,
     HIT_C6, HIT_C7, HIT_C8, HIT_C9, HIT_C10, HIT_C11,
-    HIT_SDN, HIT_SUP, HIT_QDN, HIT_QUP, HIT_DDN, HIT_DUP, HIT_NDN, HIT_NUP
+    HIT_SDN, HIT_SUP, HIT_DDN, HIT_DUP, HIT_NDN, HIT_NUP
 };
 
 typedef struct App {
@@ -61,7 +60,7 @@ typedef struct App {
     int tray_added;
     int shown_before_capture;
     wchar_t status[256];
-    HWND edFolder, edPrefix, edDelay, edQual, edDigits, edNext;
+    HWND edFolder, edPrefix, edDelay, edDigits, edNext;
     RECT rcClose, rcMin, rcExit, rcMinBtn, rcBrowse, rcOpen, rcHotkey;
     RECT rcMode[3], rcFmt[3], rcSep[3];
     RECT rcChk[12];
@@ -109,10 +108,6 @@ static void read_edits(void)
     g.s.delay_sec = _wtoi(buf);
     if (g.s.delay_sec < 0) g.s.delay_sec = 0;
     if (g.s.delay_sec > 100) g.s.delay_sec = 100;
-    GetWindowTextW(g.edQual, buf, 16);
-    g.s.jpeg_quality = _wtoi(buf);
-    if (g.s.jpeg_quality < 1) g.s.jpeg_quality = 1;
-    if (g.s.jpeg_quality > 100) g.s.jpeg_quality = 100;
     GetWindowTextW(g.edDigits, buf, 16);
     g.s.digits = _wtoi(buf);
     if (g.s.digits < 1) g.s.digits = 1;
@@ -132,7 +127,6 @@ static void write_num(HWND h, int v)
 static void sync_numbers_out(void)
 {
     write_num(g.edDelay, g.s.delay_sec);
-    write_num(g.edQual, g.s.jpeg_quality);
     write_num(g.edDigits, g.s.digits);
     write_num(g.edNext, g.s.next_number);
 }
@@ -170,7 +164,7 @@ static void layout_edits(void)
 {
     RECT cr;
     int col, cw, top, y, cy;
-    RECT rf, rp, rd, rq, rdig, rnext;
+    RECT rf, rp, rd, rdig, rnext;
     GetClientRect(g.hwnd, &cr);
     top = 40;
     col = (cr.right - COL_W) / 2;
@@ -205,10 +199,6 @@ static void layout_edits(void)
     g.rcFmt[0] = R(col + 16, cy, 88, 28);
     g.rcFmt[1] = R(col + 108, cy, 88, 28);
     g.rcFmt[2] = R(col + 200, cy, 88, 28);
-    rq = R(col + 400, cy - 4, 52, 34);
-    g.rcSpin[3] = rq;
-    g.rcSpin[4] = R(col + 456, cy - 4, 28, 16);
-    g.rcSpin[5] = R(col + 456, cy + 14, 28, 16);
     cy += 40;
     g.rcChk[2] = R(col + 16, cy, 140, 24);
     g.rcChk[3] = R(col + 170, cy, 200, 24);
@@ -251,7 +241,6 @@ static void layout_edits(void)
     if (g.edFolder) place(g.edFolder, &rf, 8);
     if (g.edPrefix) place(g.edPrefix, &rp, 8);
     if (g.edDelay)  place(g.edDelay,  &rd, 6);
-    if (g.edQual)   place(g.edQual,   &rq, 6);
     if (g.edDigits) place(g.edDigits, &rdig, 6);
     if (g.edNext)   place(g.edNext,   &rnext, 6);
 }
@@ -275,8 +264,6 @@ static int hit_test(int x, int y)
         if (in_rect(&g.rcChk[i], x, y)) return HIT_C0 + i;
     if (in_rect(&g.rcSpin[2], x, y)) return HIT_SDN;
     if (in_rect(&g.rcSpin[1], x, y)) return HIT_SUP;
-    if (in_rect(&g.rcSpin[5], x, y)) return HIT_QDN;
-    if (in_rect(&g.rcSpin[4], x, y)) return HIT_QUP;
     return HIT_NONE;
 }
 
@@ -347,7 +334,7 @@ static void paint(HWND hwnd)
     int col, cw, top, y;
     wchar_t hk[64], preview[MAX_PATH], delay_lab[] = L"Delay";
     int i, hover;
-    RECT rf, rp, rdig, rnext, rq, rd;
+    RECT rf, rp, rdig, rnext, rd;
     const wchar_t *modes[3] = { L"Full screen", L"Active window", L"Rectangle" };
     const wchar_t *fmts[3] = { L"PNG", L"JPEG", L"BMP" };
     const wchar_t *seps[3] = { L"_", L"space", L"-" };
@@ -434,11 +421,6 @@ static void paint(HWND hwnd)
     draw_btn(gr, &g.rcOpen, L"Open", C_GRAY, C_GRAYH, hover == HIT_OPEN, 8);
     for (i = 0; i < 3; i++)
         draw_radio(gr, &g.rcFmt[i], g.s.format == i, fmts[i], hover == HIT_FMT0 + i);
-    rq = g.rcSpin[3];
-    draw_text(gr, L"JPEG quality", (float)(rq.left - 100), (float)rq.top, 96, 34, 12, 0, C_MUTED, StringAlignmentFar);
-    draw_entry_bg(gr, &rq);
-    draw_spin_btn(gr, &g.rcSpin[4], L"+", hover == HIT_QUP);
-    draw_spin_btn(gr, &g.rcSpin[5], L"−", hover == HIT_QDN);
     draw_check(gr, &g.rcChk[2], g.s.save_file, chkl[2]);
     draw_check(gr, &g.rcChk[3], g.s.copy_clipboard, chkl[3]);
 
@@ -593,7 +575,7 @@ static void finish_capture(HBITMAP bmp)
         num = next_free_number(&g.s, g.s.next_number);
         build_full_path(&g.s, num, path, MAX_PATH);
         build_filename(&g.s, num, name, MAX_PATH);
-        if (!save_bitmap(bmp, path, g.s.format, g.s.jpeg_quality)) {
+        if (!save_bitmap(bmp, path, g.s.format)) {
             set_status(L"Failed to save the snapshot");
             DeleteObject(bmp);
             return;
@@ -769,18 +751,6 @@ static void on_click(int hit)
         read_edits();
         if (g.s.delay_sec > 0) g.s.delay_sec--;
         write_num(g.edDelay, g.s.delay_sec);
-        settings_save(&g.s);
-        break;
-    case HIT_QUP:
-        read_edits();
-        if (g.s.jpeg_quality < 100) g.s.jpeg_quality++;
-        write_num(g.edQual, g.s.jpeg_quality);
-        settings_save(&g.s);
-        break;
-    case HIT_QDN:
-        read_edits();
-        if (g.s.jpeg_quality > 1) g.s.jpeg_quality--;
-        write_num(g.edQual, g.s.jpeg_quality);
         settings_save(&g.s);
         break;
     default:
@@ -1075,7 +1045,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show)
     g.edFolder = make_edit(hwnd, IDC_FOLDER, 0);
     g.edPrefix = make_edit(hwnd, IDC_PREFIX, 0);
     g.edDelay  = make_edit(hwnd, IDC_DELAY, 1);
-    g.edQual   = make_edit(hwnd, IDC_QUAL, 1);
     g.edDigits = make_edit(hwnd, IDC_DIGITS, 1);
     g.edNext   = make_edit(hwnd, IDC_NEXT, 1);
     SetWindowTextW(g.edFolder, g.s.folder);

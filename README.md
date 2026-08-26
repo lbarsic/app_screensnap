@@ -38,7 +38,7 @@ Snapshots default to a `Snapshots` folder next to the exe.
 ### Save
 - **Save to file** and/or **Copy to clipboard** — at least one must stay on
 - Folder, with Browse and Open
-- PNG, JPEG (quality 1–100), or BMP
+- PNG, JPEG, or BMP
 
 ### File name
 Each file name is built from the pieces you enable, in order:
