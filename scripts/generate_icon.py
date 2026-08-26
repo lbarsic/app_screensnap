@@ -96,7 +96,7 @@ def write_ico(images: list[Image.Image], dest: Path) -> None:
 
 
 def draw_camera(size: int = 512) -> Image.Image:
-    """Geometric camera matching the PDF Password Remover icon language."""
+    """Blue rounded-square camera glyph used as the app icon."""
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     s = size

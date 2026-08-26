@@ -30,7 +30,6 @@
 #define APP_OCLASS       L"SnipCapOverlay"
 #define HOTKEY_ID        1
 #define WM_TRAY          (WM_APP + 1)
-#define WM_APP_CAPTURE   (WM_APP + 2)
 #define TRAY_ID          1
 
 #define MODE_FULL  0
@@ -66,13 +65,12 @@ typedef struct Settings {
     int  use_time;
     int  sep;
 
-    int  minimize_tray;
     int  start_minimized;
     int  play_sound;
     int  show_notify;
     int  show_crosshairs;
 
-    /* Client size in 96-DPI DIPs. 0 = first-run default (70% of design). */
+    /* Client size in 96-DPI DIPs. 0 = first-run default (84% of design). */
     int  ui_w;
     int  ui_h;
 } Settings;
@@ -153,7 +151,6 @@ typedef struct {
 #define PixelFormat32bppARGB 0x26200A
 #define PixelFormat32bppPARGB 0xE200B
 #define TextRenderingHintClearTypeGridFit 5
-#define TextRenderingHintAntiAlias 4
 
 #ifdef _WIN64
 #define GDIPCALL
@@ -177,7 +174,6 @@ GpStatus GDIPCALL GdipFillRectangle(GpGraphics *g, GpBrush *b, float x, float y,
 GpStatus GDIPCALL GdipDrawRectangle(GpGraphics *g, GpPen *p, float x, float y, float w, float h);
 GpStatus GDIPCALL GdipDrawLine(GpGraphics *g, GpPen *p, float x1, float y1, float x2, float y2);
 GpStatus GDIPCALL GdipFillEllipse(GpGraphics *g, GpBrush *b, float x, float y, float w, float h);
-GpStatus GDIPCALL GdipDrawEllipse(GpGraphics *g, GpPen *p, float x, float y, float w, float h);
 GpStatus GDIPCALL GdipCreatePath(int mode, GpPath **p);
 GpStatus GDIPCALL GdipDeletePath(GpPath *p);
 GpStatus GDIPCALL GdipAddPathArc(GpPath *p, float x, float y, float w, float h, float start, float sweep);

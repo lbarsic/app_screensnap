@@ -34,7 +34,6 @@ void settings_defaults(Settings *s)
     s->use_date = 0;
     s->use_time = 0;
     s->sep = SEP_UNDERSCORE;
-    s->minimize_tray = 1;
     s->start_minimized = 0;
     s->play_sound = 1;
     s->show_notify = 1;
@@ -107,7 +106,6 @@ void settings_load(Settings *s)
     s->sep = ini_int(path, L"Separator", s->sep);
     if (s->sep < 0 || s->sep > 2) s->sep = SEP_UNDERSCORE;
 
-    s->minimize_tray = ini_int(path, L"Tray", s->minimize_tray) ? 1 : 0;
     s->start_minimized = ini_int(path, L"StartMinimized", s->start_minimized) ? 1 : 0;
     s->play_sound = ini_int(path, L"Sound", s->play_sound) ? 1 : 0;
     s->show_notify = ini_int(path, L"Notify", s->show_notify) ? 1 : 0;
@@ -137,7 +135,6 @@ void settings_save(const Settings *s)
     ini_put_int(path, L"UseDate", s->use_date);
     ini_put_int(path, L"UseTime", s->use_time);
     ini_put_int(path, L"Separator", s->sep);
-    ini_put_int(path, L"Tray", s->minimize_tray);
     ini_put_int(path, L"StartMinimized", s->start_minimized);
     ini_put_int(path, L"Sound", s->play_sound);
     ini_put_int(path, L"Notify", s->show_notify);

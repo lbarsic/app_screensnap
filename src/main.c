@@ -55,18 +55,18 @@
 #define IDC_FOLDER  100
 #define IDC_PREFIX  101
 #define IDC_DELAY   102
-#define IDC_DIGITS  104
-#define IDC_NEXT    105
+#define IDC_DIGITS  103
+#define IDC_NEXT    104
 
 enum {
     HIT_NONE = 0,
-    HIT_CLOSE, HIT_MIN, HIT_EXIT, HIT_MINBTN, HIT_BROWSE, HIT_OPEN, HIT_HOTKEY,
+    HIT_CLOSE, HIT_MIN, HIT_BROWSE, HIT_OPEN, HIT_HOTKEY,
     HIT_MODE0, HIT_MODE1, HIT_MODE2,
     HIT_FMT0, HIT_FMT1, HIT_FMT2,
     HIT_SEP0, HIT_SEP1, HIT_SEP2,
     HIT_C0, HIT_C1, HIT_C2, HIT_C3, HIT_C4, HIT_C5,
-    HIT_C6, HIT_C7, HIT_C8, HIT_C9, HIT_C10, HIT_C11,
-    HIT_SDN, HIT_SUP, HIT_DDN, HIT_DUP, HIT_NDN, HIT_NUP
+    HIT_C6, HIT_C7, HIT_C8, HIT_C9, HIT_C10,
+    HIT_SDN, HIT_SUP
 };
 
 typedef struct App {
@@ -86,8 +86,8 @@ typedef struct App {
     HWND edFolder, edPrefix, edDelay, edDigits, edNext;
     RECT rcClose, rcMin, rcBrowse, rcOpen, rcHotkey;
     RECT rcMode[3], rcFmt[3], rcSep[3];
-    RECT rcChk[12];
-    RECT rcSpin[8];
+    RECT rcChk[11];
+    RECT rcSpin[5];
     RECT rcTitleBar, rcStatus;
     int dpi;
     int scale;
@@ -356,10 +356,10 @@ static int *chk_ptr(int i)
     case 4: return &g.s.use_number;
     case 5: return &g.s.use_date;
     case 6: return &g.s.use_time;
-    case 8: return &g.s.start_minimized;
-    case 9: return &g.s.play_sound;
-    case 10: return &g.s.show_notify;
-    case 11: return &g.s.show_crosshairs;
+    case 7: return &g.s.start_minimized;
+    case 8: return &g.s.play_sound;
+    case 9: return &g.s.show_notify;
+    case 10: return &g.s.show_crosshairs;
     default: return NULL;
     }
 }
@@ -513,8 +513,8 @@ static void layout_edits(void)
     rdig  = R(rnext.left - S(12) - S(56), cy, S(56), S(CTRL_H));
     g.rcChk[4] = R(rdig.left - S(12) - S(92), cy, S(92), S(CTRL_H));
     rp = R(col + S(CARD_PAD), cy, g.rcChk[4].left - S(12) - (col + S(CARD_PAD)), S(CTRL_H));
-    g.rcSpin[6] = rdig;
-    g.rcSpin[7] = rnext;
+    g.rcSpin[3] = rdig;
+    g.rcSpin[4] = rnext;
 
     cy += S(CTRL_H) + S(ROW_GAP);
     g.rcChk[5] = R(col + S(CARD_PAD), cy, S(80), S(CTRL_H));
@@ -528,12 +528,11 @@ static void layout_edits(void)
 
     y += S(FILE_H) + S(CARD_GAP) + S(SEC_H) + S(SEC_GAP); /* options card */
     cy = y + S(CARD_PAD);
-    memset(&g.rcChk[7], 0, sizeof(g.rcChk[7]));
-    g.rcChk[8]  = R(col + S(CARD_PAD), cy, S(176), S(CTRL_H));
-    g.rcChk[9]  = R(col + S(CARD_PAD) + S(188), cy, S(140), S(CTRL_H));
-    g.rcChk[10] = R(col + S(CARD_PAD) + S(340), cy, S(200), S(CTRL_H));
+    g.rcChk[7]  = R(col + S(CARD_PAD), cy, S(176), S(CTRL_H));
+    g.rcChk[8]  = R(col + S(CARD_PAD) + S(188), cy, S(140), S(CTRL_H));
+    g.rcChk[9]  = R(col + S(CARD_PAD) + S(340), cy, S(200), S(CTRL_H));
     cy += S(CTRL_H) + S(ROW_GAP);
-    g.rcChk[11] = R(col + S(CARD_PAD), cy, cw - S(CARD_PAD) * 2, S(CTRL_H));
+    g.rcChk[10] = R(col + S(CARD_PAD), cy, cw - S(CARD_PAD) * 2, S(CTRL_H));
 
     y += S(OPT_H) + S(STAT_GAP);
     g.rcStatus = R(col, y, cw, S(STAT_H));
@@ -558,7 +557,7 @@ static int hit_test(int x, int y)
         if (in_rect(&g.rcFmt[i], x, y)) return HIT_FMT0 + i;
         if (in_rect(&g.rcSep[i], x, y)) return HIT_SEP0 + i;
     }
-    for (i = 0; i < 12; i++)
+    for (i = 0; i < 11; i++)
         if (in_rect(&g.rcChk[i], x, y)) return HIT_C0 + i;
     if (in_rect(&g.rcSpin[1], x, y)) return HIT_SDN;
     if (in_rect(&g.rcSpin[2], x, y)) return HIT_SUP;
@@ -679,10 +678,10 @@ static void paint(HWND hwnd)
     const wchar_t *modes[3] = { L"Full screen", L"Active window", L"Rectangle" };
     const wchar_t *fmts[3] = { L"PNG", L"JPEG", L"BMP" };
     const wchar_t *seps[3] = { L"_", L"space", L"-" };
-    const wchar_t *chkl[12] = {
+    const wchar_t *chkl[11] = {
         L"Include cursor", L"Hide window while capturing", L"Save to file",
         L"Copy to clipboard", L"Number", L"Date", L"Time",
-        L"", L"Start minimized", L"Play sound",
+        L"Start minimized", L"Play sound",
         L"Show notification", L"Show crosshairs in Rectangle Mode"
     };
 
@@ -780,8 +779,8 @@ static void paint(HWND hwnd)
     draw_text(gr, L"FILE NAME", (float)col, (float)y, (float)cw, (float)S(SEC_H), (float)S(11), 1, C_MUTED, StringAlignmentNear);
     y += S(SEC_H) + S(SEC_GAP);
     fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)S(FILE_H), (float)S(12));
-    rdig = g.rcSpin[6];
-    rnext = g.rcSpin[7];
+    rdig = g.rcSpin[3];
+    rnext = g.rcSpin[4];
     draw_text(gr, L"Text", (float)(col + S(CARD_PAD)), (float)(rdig.top - S(LAB_H) - S(2)),
               (float)S(80), (float)S(LAB_H), (float)S(11), 0, C_MUTED, StringAlignmentNear);
     rtmp = R(col + S(CARD_PAD), rdig.top, g.rcChk[4].left - S(12) - (col + S(CARD_PAD)), S(CTRL_H));
@@ -815,7 +814,7 @@ static void paint(HWND hwnd)
     draw_text(gr, L"OPTIONS", (float)col, (float)y, (float)cw, (float)S(SEC_H), (float)S(11), 1, C_MUTED, StringAlignmentNear);
     y += S(SEC_H) + S(SEC_GAP);
     fill_round_rect(gr, C_CARD, (float)col, (float)y, (float)cw, (float)S(OPT_H), (float)S(12));
-    for (i = 8; i < 12; i++)
+    for (i = 7; i < 11; i++)
         draw_check(gr, &g.rcChk[i], *chk_ptr(i), chkl[i]);
 
     draw_text(gr, g.status, (float)g.rcStatus.left, (float)g.rcStatus.top,
@@ -1124,7 +1123,7 @@ static void on_click(int hit)
         settings_save(&g.s);
         break;
     default:
-        if (hit >= HIT_C0 && hit <= HIT_C11) {
+        if (hit >= HIT_C0 && hit <= HIT_C10) {
             p = chk_ptr(hit - HIT_C0);
             if (p) {
                 *p = !*p;
